@@ -304,7 +304,7 @@ end
 
 function cols = local_requiredCols(eventType)
     %LOCAL_REQUIREDCOLS Columns of an event that may not be set to NULL.
-    %   From design_docs/schema.sql: occurred_at and attributes are NOT NULL;
+    %   From the server's design_docs/schema.sql: occurred_at and attributes are NOT NULL;
     %   every event except an analysis needs a subject
     %   (event_subject_required_ck); a recording needs a session
     %   (trg_require_session_for_recording) and a modality; a husbandry event

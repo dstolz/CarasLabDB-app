@@ -1,9 +1,10 @@
 %% CarasLabDBApp demo — launching the GUI
 %
-% The GUI is a thin front end over the CarasLabDB class. There are two ways to
-% start it; both require the repo root on the MATLAB path so that the
-% @CarasLabDB and @CarasLabDBApp class folders are visible, and a reachable
-% Postgres instance with design_docs/schema.sql applied.
+% The GUI is a thin front end over the CarasLabDB class of the client (the
+% submodule external/CarasLabDB-client). startCarasLabDBApp, at the root of
+% this repository, puts both on the MATLAB path and opens it; a reachable
+% Postgres instance with the server's schema is required. There are two ways
+% to start it.
 %
 % This is a walkthrough script, not an automated test.
 
@@ -11,19 +12,20 @@
 % Non-secret fields (server/port/username/database/person email) are remembered
 % between sessions via setpref; the password is never stored and is prompted
 % each launch.
-app = CarasLabDBApp();
+app = startCarasLabDBApp();
 
 %% Option B — reuse an already-open CarasLabDB connection
 % Useful when you are already scripting against the database and want to browse
 % the same session interactively. Connect with your own login (IN ROLE lab_rw;
 % lab_rw itself cannot log in).
+startCarasLabDBApp(Open=false);   % the path only, so CarasLabDB is visible
 db = CarasLabDB( ...
     Username="dstolz", ...
     Password="change-me", ...
     Server="nas-main.lab", ...
     DatabaseName="lab", ...
     PersonEmail="dstolz@umd.edu");
-app = CarasLabDBApp(db);   %#ok<NASGU>
+app = startCarasLabDBApp(db);   %#ok<NASGU>
 
 %% What you can do in the window
 %  * Browse Subjects / Sessions / Events / Artifacts in sortable tables.

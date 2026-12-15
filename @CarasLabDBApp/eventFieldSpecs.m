@@ -4,7 +4,7 @@ function specs = eventFieldSpecs(eventType)
 %   specs = CarasLabDBApp.eventFieldSpecs(eventType) returns a struct array
 %   describing the type-specific detail fields for one of the nine event
 %   types. It is the single source that drives the dynamic add/supersede form
-%   and mirrors the detail tables in design_docs/schema.sql.
+%   and mirrors the detail tables in the server's design_docs/schema.sql.
 %
 %   For "observation" (an entry made on a form in web/forms/) only the
 %   session label is editable here: the subject form, template and version

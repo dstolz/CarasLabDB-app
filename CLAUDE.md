@@ -1,0 +1,161 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) and other coding agents
+working in this repository. `AGENTS.md` points here.
+
+## What this repo is
+
+`CarasLabDB-app`: the MATLAB desktop app (`@CarasLabDBApp`) for the Caras Lab
+database. It was split from `dstolz/CarasLabDB` on 2026-12-15; the contract of
+the split is `external/CarasLabDB-client/docs/architecture.md` (read it first;
+where another document disagrees with it, that one is right). The server is not
+live yet, so nothing here keeps backward compatibility.
+
+Layout:
+
+- `startCarasLabDBApp.m`: the one entry function. It puts this repository and
+  the client (through `useLabClient`, never `genpath`) on the path and opens the
+  app; with the submodule missing it says to run `git submodule update --init`.
+  `startCarasLabDBApp(Open=false)` only sets the path (the tests use it).
+- `@CarasLabDBApp/`: the app, a class folder.
+- `external/CarasLabDB-client/`: the client, a git submodule (`@CarasLabDB`,
+  `+labclient`, the Python and R packages, the shared test fixtures).
+- `tests/`: `tests/matlab` (`TagGuiTests`, `FileRecoveryTests`, `alertSpy/`),
+  `run_matlab_tests.m`, `Run-MatlabTests.ps1`, `setup_test_paths.m`,
+  `check_matlab_syntax.py`.
+- `examples/carasLabDBApp_demo.m`.
+
+## Boundary rules
+
+- **CarasLabDB (the server) is never a submodule, a subtree, a copy or a path
+  here.** Nothing in this repository looks for a checkout of it, except the
+  tests, which take `schema.sql` and `grants.sql` from the folder named by
+  `CARASLABDB_SERVER_DIR` (default: a folder `CarasLabDB` beside this
+  repository) through the client's `LabScratchDb`. That is a test input only.
+- The client is used only as the submodule `external/CarasLabDB-client`, put on
+  the path by `useLabClient` (one copy of `+labclient` per MATLAB). Never edit
+  inside the submodule and never add it with `genpath`.
+- The app holds no SQL of its own beyond what it sends through `CarasLabDB`
+  and its read methods, and no table or column name that the client does not
+  already expose; a need the client cannot meet is a change to the client.
+- **A missing client method is added in `dstolz/CarasLabDB-client` by its own
+  pull request**, and only then the pin of the submodule moves here (a commit
+  that updates `external/CarasLabDB-client` and, where needed, raises `needed`
+  in `startCarasLabDBApp`). Never customize the client for the app: no
+  app-specific method or option there.
+- The app is a person's tool, not a tool that records through an outbox: it
+  registers no tool with `labclient.Sync` and writes nothing to the client's
+  outbox. It reads the computer's client settings and storage roots
+  (`labclient.Settings`, `labclient.Roots`) only to find a mounted file.
+- Tests are run on Windows 11; no other platform is added unasked (CI runs the
+  Linux MATLAB job and the Octave syntax check only).
+- The server's documents named in the rules below (`design_docs/forms.md` and
+  the like) are in the `CarasLabDB` repository.
+
+## The MATLAB interface of the app (`@CarasLabDBApp`)
+
+Rules moved from the CarasLabDB repository's CLAUDE.md, in their wording
+there. `CarasLabDB` in them is the class of the client, `lab.*` the server's
+schema.
+
+- The GUI (`@CarasLabDBApp`, a programmatic `uifigure` app, not App
+  Designer) has a Projects browse tab and a project editor
+  (`showProjectEditor`: Add Project, Ctrl+Shift+P, or Edit, Ctrl+D, on a
+  project row) that holds a project's details, its people with their roles
+  and its links in one window: Save details (Ctrl+S) adds the project or
+  writes the changed details after `confirmChanges`; Set and Save link write
+  one person or one link (an edit is confirmed, an add is not); Remove asks
+  first; a new project gets people and links once its details are saved;
+  Open hands only http(s) links to the browser. It adds per-row editors for tags (Ctrl+T) and variables (Ctrl+L), a
+  retract action (Ctrl+Delete), a file-disposition dialog (Ctrl+Shift+F), a
+  daily husbandry entry grid (Ctrl+H; a typed weight orange below 85% of
+  the subject's baseline, red at 80% or lower, exactly, by
+  `CarasLabDBApp.weightBand`), a NAS-directory dialog (Ctrl+Shift+D,
+  toolbar "Scan directories…", `showScanDirectoriesDialog`: the list with its
+  schedule, a form for `addScanDirectory` / `updateScanDirectory` (an existing
+  directory's update sends only the fields edited since the form was loaded,
+  never a stored value the form shows trimmed) -- interval and minimum age as
+  number and unit, hours `HH:mm`, root / path / layout / time zone disabled
+  once the directory has runs -- and tabs of its runs and held files; Ctrl+S,
+  Ctrl+N, Ctrl+R, Esc; read-only unless `canEditScanDirectories`) and an
+  integrity view (Ctrl+I) with File… (Ctrl+Shift+F) and Find files… (Ctrl+F,
+  `showFindFileDialog`, window "Find missing files": lists a mounted
+  storage root folder by folder, reads only candidates -- files of a
+  missing file's size, narrowed by an optional file-name regex, which is
+  also how a file with no recorded size is looked for -- matches by
+  checksum only, shows a progress window with counts, bytes, time and Stop
+  for every phase, and records a move or an `ok` check after a
+  confirmation). Missing-file recovery is one path, in plain language:
+  Locate file… (Ctrl+O, Artifacts tab, `showFileAccessDialog`) says
+  whether the selected file is where it is recorded, by
+  `CarasLabDBApp.fileAccess` (database-free: "missing" only when the
+  storage root is reachable, not empty, not another root's marker, and the
+  file's folder can be listed; otherwise `unavailable` / `root_empty` /
+  `wrong_root` / `folder_unreadable` / `access_denied`, never "missing"),
+  follows recorded moves, and its Find this file opens the same
+  `showFindFileDialog(MountPath=, SearchFolder=)` in the deepest folder
+  still there. Rules a change must keep: a result is classed by
+  `CarasLabDBApp.recoveryVerdict` (Verified / Multiple / Possible /
+  Search incomplete / No match; a name or size alone is never a match,
+  and a search with an unlistable folder, a Stop, or the root gone during
+  it is never "No match"); only a verified match can be recorded; with
+  several identical copies the confirmation's answer is "Use this copy";
+  the file is looked at again (exists, same size and modification time
+  as when it was hashed) before anything is written, and that look is
+  repeated after the person confirms; the modification time kept as "when
+  it was hashed" is the one taken before the read, and a read during which
+  the size or modification time changed is refused (`changedWhileRead`); the
+  confirmation and
+  the summary say that only the database's record changes, never the
+  file. In the tag editor the Delete key removes only a tag selected in the
+  list (the Remove button also takes the typed one). `fileChecksum(ProgressFcn=)`
+  reports bytes read per chunk, and a file not read whole to the size it had
+  when the read began is `CarasLabDB:fileReadIncomplete`. Ctrl+? lists the shortcuts. Its settings persist
+  through `getpref`/`setpref` (`loadPrefs`/`savePrefs`).
+
+## MATLAB coding conventions (enforced, not optional)
+
+- Target **MATLAB R2024b or later** (developed on R2025a; the database-free code and GUI were checked on R2024b).
+- Parse all function inputs with the `arguments` block syntax (Name=Value
+  style throughout this codebase).
+- `arguments` default values are validated eagerly (R2024b and later), so
+  `double {mustBeInteger} = NaN` fails even when the argument is omitted —
+  use `double {mustBeInteger, mustBeScalarOrEmpty} = []` for optional
+  integer scalars (see `NChannels` in multiple files for the pattern).
+- Split large methods into their own file under `@CarasLabDB/`, signature
+  declared in `CarasLabDB.m`'s `methods` block — do not grow
+  `CarasLabDB.m` itself with large method bodies.
+- Any official MathWorks toolbox may be assumed available (this project
+  relies on Database Toolbox).
+- Use `getpref` and `setpref` to store user-specific configuration for all GUIs.
+- All GUIs should be efficient and intuitive --- avoid unnecessary clicks.
+- All GUIs should include keyboard shortcuts for common actions (e.g., Ctrl+S to save), including Ctrl+? to display a help dialog with the current keyboard shortcuts. Use similar keyboard shortcuts across all GUIs for consistency.
+- Use `uidatepicker​` entry fields in the Matlab GUI.
+
+(In the bullet about large methods, `@CarasLabDB/` is the client's class
+folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
+
+## Running things
+
+- **MATLAB tests**: `addpath("tests"); run_matlab_tests`, or, on Windows,
+  `tests\Run-MatlabTests.ps1 [-Admin <login>] [-PrefDir <folder>] [Class[/methodPattern] ...]`:
+  MATLAB then runs on a desktop that is never shown (`-Visible` to watch), with
+  its own preferences folder, a log, a timeout, and exit 3 with an `ACTION
+  NEEDED` block if a dialog waits for a person. `TagGuiTests` (the app's browse
+  filters, tag editor, variables editor, scan-directories and project dialogs,
+  driven with `matlab.uitest`) and `FileRecoveryTests` live here; `LabScratchDb`,
+  `RecordingConnection` and the other shared fixtures come from
+  `external/CarasLabDB-client/tests/matlab` (`setup_test_paths`). The database
+  tests are opt-in through `CARASLABDB_MTEST_ADMIN` (see `LabScratchDb`; the
+  server's files come from `CARASLABDB_SERVER_DIR`); without it only the
+  database-free tests run. The GUI tests drive modal windows from a timer
+  callback, where `matlab.uitest` does not wait for the app: steps there use
+  `typeIn`/`pressOn`/`chooseIn`/`dismissAlert`, not the plain gestures. A window a
+  test opens from inside a modal window's callback cannot be driven (the gesture
+  never returns), which is why the project editor edits people and links in the
+  window itself instead of in a form of their own. A test that would open a
+  dialog nobody can answer must answer it itself (a timer, the `alertSpy` doubles).
+- **Syntax check without MATLAB**: `python tests/check_matlab_syntax.py` (needs
+  Octave; a parse only; the client is not parsed here).
+- **Start the app**: `startCarasLabDBApp`; `examples/carasLabDBApp_demo.m` is the
+  walkthrough.

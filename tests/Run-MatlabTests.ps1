@@ -8,13 +8,16 @@ Windows only; CI runs the same tests on Linux through tests\run_matlab_tests.m.
 MATLAB (bin\matlab.exe -wait -batch) is started on a desktop that is never shown (Win32 CreateDesktop,
 "caraslabdb_tests"), so the app windows the GUI tests open are drawn there and never come over your
 windows or take the focus. -Visible runs it on your desktop instead, to watch. MATLAB keeps its
-preferences in %LOCALAPPDATA%\caraslabdb\test-prefdir, never in yours.
+preferences in %LOCALAPPDATA%\caraslabdb\test-prefdir (-PrefDir names another folder), never in yours.
 
 With no test named, tests\run_matlab_tests.m runs everything. Otherwise each name is a test class,
 optionally with a method pattern: TagGuiTests, VariableTests/project*, "TagGuiTests/projectEditor*".
 
-The database tests are opt-in (see tests\matlab\LabScratchDb.m): they create and drop the scratch
-database lab_mtest on a development server. -Admin names the login that may do so (it sets
+The app is on the path with the client of the submodule external\CarasLabDB-client (startCarasLabDBApp)
+and its test fixtures. The database tests are opt-in (see
+external\CarasLabDB-client\tests\matlab\LabScratchDb.m): they create and drop the scratch database
+lab_mtest on a development server, with schema.sql and grants.sql of the CarasLabDB checkout named by
+CARASLABDB_SERVER_DIR (default: a folder CarasLabDB beside this repository). -Admin names the login that may do so (it sets
 CARASLABDB_MTEST_ADMIN for this run; its password comes from CARASLABDB_MTEST_ADMIN_PASSWORD or
 pgpass). Without it, and without that variable, only the database-free tests run.
 
@@ -29,7 +32,7 @@ person, 124 = killed at the timeout, 2 = usage.
 tests\Run-MatlabTests.ps1
 tests\Run-MatlabTests.ps1 -Admin postgres
 tests\Run-MatlabTests.ps1 -Admin postgres TagGuiTests/project* VariableTests/project*
-tests\Run-MatlabTests.ps1 LabClientTests -Visible
+tests\Run-MatlabTests.ps1 FileRecoveryTests -Visible
 #>
 [CmdletBinding()]
 param(
@@ -39,14 +42,16 @@ param(
     [string] $PgBin = '',
     [ValidateRange(1, 600)] [int] $TimeoutMin = 30,
     [string] $MatlabRoot = '',
-    [string] $LogDir = ''
+    [string] $LogDir = '',
+    [string] $PrefDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $appData = Join-Path $env:LOCALAPPDATA 'caraslabdb'
 if (-not $LogDir) { $LogDir = Join-Path $appData 'test-logs' }
-$prefDir = Join-Path $appData 'test-prefdir'
+if (-not $PrefDir) { $PrefDir = Join-Path $appData 'test-prefdir' }
+$prefDir = $PrefDir
 foreach ($d in @($LogDir, $prefDir)) { if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force $d | Out-Null } }
 
 function Find-MatlabRoot {
@@ -179,7 +184,7 @@ if (-not ('CarasLabTestDesktop' -as [type])) { Add-Type -TypeDefinition $HiddenD
 # ---- what to run ---------------------------------------------------------------------------------------
 function ConvertTo-MatlabText([string] $s) { return "'" + $s.Replace("'", "''") + "'" }
 
-$code = "cd(" + (ConvertTo-MatlabText $repo) + "); addpath(pwd); addpath('tests'); "
+$code = "cd(" + (ConvertTo-MatlabText $repo) + "); addpath(fullfile(pwd, 'tests')); setup_test_paths; "
 if ($Tests.Count -eq 0) {
     $code += 'run_matlab_tests'
 } else {

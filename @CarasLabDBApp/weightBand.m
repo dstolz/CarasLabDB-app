@@ -19,7 +19,7 @@ function [band, pctText] = weightBand(weightText, baselineText)
 %   "below 85%"); "" when BAND is "".
 %
 %   This is the rule, the colours and the rounding of the forms page's
-%   subject card (design_docs/forms.md §2.3); the daily husbandry table
+%   subject card (the server's design_docs/forms.md §2.3); the daily husbandry table
 %   (showHusbandryEntry) uses it. Keep the two in step.
 %
 %   See also CARASLABDBAPP/SHOWHUSBANDRYENTRY, CARASLABDBAPP/PARSENUMBER.
