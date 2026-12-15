@@ -30,7 +30,7 @@ function showHusbandryEntry(obj)
 %
 %   Low weights. An entered weight below 85% of the subject's baseline is
 %   orange, and one at 80% or lower is red, as on the forms page's subject
-%   card (design_docs/forms.md §2.3); the summary says so again, with the %
+%   card (the server's design_docs/forms.md §2.3); the summary says so again, with the %
 %   of baseline. The comparison is exact (CarasLabDBApp.weightBand): the
 %   weight as it will be stored against the baseline as it is stored, as
 %   decimals, never as doubles. The baseline is the subject's variable
