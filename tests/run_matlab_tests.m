@@ -5,13 +5,14 @@ function run_matlab_tests()
 %
 %       addpath("tests"); run_matlab_tests
 %
-%   It puts the repository root on the path (so the @CarasLabDB and
-%   @CarasLabDBApp class folders are visible), runs the suite, prints the
+%   It puts the repository root, the client (the submodule
+%   external/CarasLabDB-client, through useLabClient) and the client's test
+%   fixtures on the path (setup_test_paths), runs the suite, prints the
 %   diagnostics of the tests that did not pass once more at the end (each
 %   distinct one once), and raises an error if any test failed.
 %
 %   The database tests are opt-in through CARASLABDB_MTEST_ADMIN (see
-%   tests/matlab/LabScratchDb.m). When that variable is set -- as it is in
+%   external/CarasLabDB-client/tests/matlab/LabScratchDb.m). When that variable is set -- as it is in
 %   CI, where a PostgreSQL service is running -- a database test that did
 %   not run means the scratch database could not be set up, and that is
 %   reported as a failure too: otherwise a broken fixture would look like a
@@ -20,8 +21,7 @@ function run_matlab_tests()
 %   results.
 
     here = fileparts(mfilename("fullpath"));
-    repoRoot = fileparts(here);
-    addpath(repoRoot);
+    setup_test_paths();
 
     results = runtests(fullfile(here, "matlab"), "OutputDetail", "Detailed");
     if isempty(results)
