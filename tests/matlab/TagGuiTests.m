@@ -611,13 +611,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             % Variables, Retract, Husbandry and Integrity each have a toolbar
             % button, and Ctrl+? lists their shortcuts.
             m = tc.mainParts();
-            for txt = ["Variables…", "Retract…", "File…", "Locate file…", "Husbandry…", "Integrity…", "Add Project"]
+            for txt = ["Variables…", "Retract…", "File…", "Locate file…", "Husbandry…", "Integrity…", ...
+                    "Add Project", "Copy / move files…"]
                 tc.verifyNumElements(findall(m.Fig, "Type", "uibutton", "Text", txt), 1, txt);
             end
             TagGuiTests.key(m.Fig, "slash", {'control'}, '?');
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
-            for shortcut = ["Ctrl+L ", "Ctrl+Delete ", "Ctrl+Shift+F ", "Ctrl+O ", "Ctrl+H ", "Ctrl+I ", "Ctrl+D ", "Ctrl+E ", "Ctrl+Shift+P "]
+            for shortcut = ["Ctrl+L ", "Ctrl+Delete ", "Ctrl+Shift+F ", "Ctrl+O ", "Ctrl+H ", "Ctrl+I ", "Ctrl+D ", "Ctrl+E ", "Ctrl+Shift+P ", "Ctrl+M "]
                 tc.verifySubstring(a.Message, shortcut);
             end
             tc.dismissAlertDialog(m.Fig);
@@ -1499,6 +1500,198 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 obs("title") = string(titleLbl.Text);
                 obs("message") = string(msg.Text);
                 obs("expected") = string(expected.Text);
+                TagGuiTests.key(f, "escape", {});
+            end
+        end
+
+        function copyAndMoveFilesKeepTheirRecordsInStep(tc)
+            % Copy or move files (Ctrl+M): the .dat files below a folder,
+            % subfolders included, are copied into a folder made in the
+            % window, keeping their subfolders. Each recorded file's copy is
+            % a new record of the same file there (same event, checksum,
+            % size, animal, session and attributes, as stored) with the
+            % check made of it; the originals and their records stay. Then
+            % the originals are moved: each record moves with its file (a
+            % 'moved' entry, the record at the new place, the check), the
+            % files are gone from the old place, and a file not in
+            % CarasLabDB is moved, when asked, with no record. Each run is
+            % confirmed first and summed up after.
+            db = tc.Fx.Db;
+            fx = tc.Fx;
+            w = fx.makeWorld("gui-xfer", 0);
+            mount = string(tempname);
+            mkdir(mount);
+            tc.addTeardown(@() rmdir(mount, "s"));
+            base = "mt/" + w.Key;
+            bytesA = uint8(char("file a of " + w.Key));
+            bytesB = uint8(char("file b, of " + w.Key));
+            bytesD = uint8(char("file d, not recorded, of " + w.Key));
+            TagGuiTests.writeBytes(mount, base + "/src/a.dat", bytesA);
+            TagGuiTests.writeBytes(mount, base + "/src/sub/b.dat", bytesB);
+            TagGuiTests.writeBytes(mount, base + "/src/c.txt", uint8('not a .dat file'));
+            TagGuiTests.writeBytes(mount, base + "/src/d.dat", bytesD);
+            at = @(rel) string(fullfile(mount, strjoin(split(rel, "/"), filesep)));
+            chkA = CarasLabDB.fileChecksum(at(base + "/src/a.dat"));
+            chkB = CarasLabDB.fileChecksum(at(base + "/src/sub/b.dat"));
+            attrs = '{"gain": 1.25, "note": "kept as stored", "n": 12345678901234567}';
+            aA = db.addArtifact(ProducedByEventId=w.EventId, StorageRootId=fx.RootId, ...
+                RelativePath=base + "/src/a.dat", Checksum=chkA, SizeBytes=numel(bytesA), ...
+                Role="raw", Format="dat", SubjectId=w.SubjectId, SessionId=w.SessionId, ...
+                Attributes=CarasLabDB.jsonText(attrs));
+            aB = db.addArtifact(ProducedByEventId=w.EventId, StorageRootId=fx.RootId, ...
+                RelativePath=base + "/src/sub/b.dat", Checksum=chkB, Role="raw", ...
+                SubjectId=w.SubjectId, SessionId=w.SessionId);
+            rootItem = "mtest-root (" + string(fx.RootId) + ")";
+
+            % ---- 1. copy -------------------------------------------------------
+            obs = tc.withWindow("Copy or move files", ...
+                @() setappdata(groot, "TagGuiTests_xfer", tc.App.showFileTransferDialog()), ...
+                @(f, obs) local_run(f, obs, "copy", "copies"));
+            n = getappdata(groot, "TagGuiTests_xfer");
+            rmappdata(groot, "TagGuiTests_xfer");
+            tc.verifyEqual(n, 2, "two files were copied");
+            tc.verifyEqual(sort(obs("files")), ["a.dat"; "b.dat"; "d.dat"], "*.dat, subfolders included");
+            tc.verifyEqual(obs("recorded"), ["recorded"; "recorded"; "not recorded"]);
+            tc.verifyEqual(obs("use"), [true; true; false], "a file not in CarasLabDB is not ticked");
+            q = obs("question");
+            tc.verifySubstring(q, "Copy 2 file(s)");
+            tc.verifySubstring(q, "2 recorded in CarasLabDB");
+            tc.verifySubstring(q, "(keeping their subfolders)");
+            tc.verifySubstring(q, "Nothing is overwritten and nothing is deleted.");
+            tc.verifyEqual(obs("summaryTitle"), "Copy finished");
+            tc.verifySubstring(obs("summary"), "2 of 2 file(s) copied");
+            tc.verifySubstring(obs("summary"), "2 recorded in CarasLabDB.");
+            after = obs("after");
+            tc.verifyTrue(all(startsWith(after, "Copied and verified; recorded as artifact ")), ...
+                strjoin(after, " | "));
+            goesTo = obs("goesTo");
+            tc.verifyTrue(endsWith(goesTo(2), ":" + base + "/copies/sub/b.dat"), goesTo(2));
+
+            tc.verifyEqual(TagGuiTests.readBytes(at(base + "/copies/a.dat")), bytesA);
+            tc.verifyEqual(TagGuiTests.readBytes(at(base + "/copies/sub/b.dat")), bytesB);
+            tc.verifyFalse(isfile(at(base + "/copies/d.dat")), "an unticked file is not copied");
+            tc.verifyEqual(TagGuiTests.readBytes(at(base + "/src/a.dat")), bytesA, "the original stays");
+            for k = 1:2
+                aid = [aA, aB];
+                old = db.getArtifacts(ArtifactId=aid(k), PresentOnly=true);
+                tc.verifyEqual(height(old), 1, "the original record stays, its file present");
+                tc.verifyEmpty(db.getArtifactDispositions(ArtifactId=aid(k)), "a copy disposes of nothing");
+            end
+            C = db.getArtifacts(StorageRootId=fx.RootId, RelativePath=base + "/copies/a.dat", PresentOnly=true);
+            tc.assertEqual(height(C), 1, "the copy has a record");
+            cA = string(C.artifact_id(1));
+            tc.verifyEqual(string(C.checksum(1)), chkA);
+            tc.verifyEqual(string(C.produced_by_event_id(1)), w.EventId);
+            tc.verifyEqual(string(C.subject_id(1)), w.SubjectId);
+            tc.verifyEqual(string(C.session_id(1)), w.SessionId);
+            tc.verifyEqual(string(C.role(1)), "raw");
+            tc.verifyEqual(string(C.format(1)), "dat");
+            tc.verifyEqual(string(fx.scalar("SELECT size_bytes::text FROM lab.artifact WHERE artifact_id = " + ...
+                LabScratchDb.quote(cA))), string(numel(bytesA)));
+            tc.verifyEqual(string(fx.scalar("SELECT (a.attributes = o.attributes)::text FROM lab.artifact a, " + ...
+                "lab.artifact o WHERE a.artifact_id = " + LabScratchDb.quote(cA) + ...
+                " AND o.artifact_id = " + LabScratchDb.quote(aA))), "true", ...
+                "the attributes are the stored ones, every digit");
+            V = db.getArtifactVerifications(ArtifactId=cA);
+            tc.verifyEqual(LabScratchDb.column(V, "status"), "ok");
+            tc.verifyEqual(LabScratchDb.column(V, "observed_checksum"), chkA);
+            CB = db.getArtifacts(StorageRootId=fx.RootId, RelativePath=base + "/copies/sub/b.dat", PresentOnly=true);
+            tc.assertEqual(height(CB), 1);
+            tc.verifyEqual(string(fx.scalar("SELECT (size_bytes IS NULL)::text FROM lab.artifact " + ...
+                "WHERE artifact_id = " + LabScratchDb.quote(string(CB.artifact_id(1))))), "true", ...
+                "a size not recorded stays not recorded");
+
+            % ---- 2. move, a file not in CarasLabDB included ---------------------
+            obs = tc.withWindow("Copy or move files", ...
+                @() setappdata(groot, "TagGuiTests_xfer", tc.App.showFileTransferDialog()), ...
+                @(f, obs) local_run(f, obs, "move", "moved"));
+            n = getappdata(groot, "TagGuiTests_xfer");
+            rmappdata(groot, "TagGuiTests_xfer");
+            tc.verifyEqual(n, 3);
+            q = obs("question");
+            tc.verifySubstring(q, "Move 3 file(s)");
+            tc.verifySubstring(q, "2 recorded in CarasLabDB");
+            tc.verifySubstring(q, "1 not in CarasLabDB: moved and verified");
+            tc.verifyEqual(obs("summaryTitle"), "Move finished");
+            tc.verifySubstring(obs("summary"), "3 of 3 file(s) moved");
+            after = obs("after");
+            tc.verifyTrue(all(startsWith(after, "Moved")), strjoin(after, " | "));
+
+            for rel = ["/src/a.dat", "/src/sub/b.dat", "/src/d.dat"]
+                tc.verifyFalse(isfile(at(base + rel)), "moved away: " + rel);
+            end
+            tc.verifyTrue(isfile(at(base + "/src/c.txt")), "a file not matched stays");
+            tc.verifyEqual(TagGuiTests.readBytes(at(base + "/moved/a.dat")), bytesA);
+            tc.verifyEqual(TagGuiTests.readBytes(at(base + "/moved/sub/b.dat")), bytesB);
+            tc.verifyEqual(TagGuiTests.readBytes(at(base + "/moved/d.dat")), bytesD);
+            for k = 1:2
+                aid = [aA, aB];
+                rel = [base + "/moved/a.dat", base + "/moved/sub/b.dat"];
+                chk = [chkA, chkB];
+                L = db.getArtifactDispositions(ArtifactId=aid(k));
+                tc.assertEqual(height(L), 1, "the move is in the file's history");
+                tc.verifyEqual(string(L.disposition(1)), "moved");
+                S = db.getArtifacts(ArtifactId=string(L.successor_artifact_id(1)), PresentOnly=true);
+                tc.assertEqual(height(S), 1, "the record at the new place is present");
+                tc.verifyEqual(string(S.relative_path(1)), rel(k));
+                tc.verifyEqual(string(S.checksum(1)), chk(k));
+                tc.verifyEqual(LabScratchDb.column(db.getArtifactVerifications( ...
+                    ArtifactId=string(S.artifact_id(1))), "status"), "ok");
+                O = db.getArtifacts(ArtifactId=aid(k), ActiveOnly=true);
+                tc.verifyEqual(height(O), 1, "the old record stays active, as history");
+                tc.verifyEmpty(db.getArtifacts(ArtifactId=aid(k), PresentOnly=true), "its file is not there");
+            end
+            tc.verifyEmpty(db.getArtifacts(StorageRootId=fx.RootId, RelativePath=base + "/moved/d.dat", ...
+                ActiveOnly=true), "a file not in CarasLabDB gets no record");
+            tc.verifyEqual(height(db.getArtifacts(ArtifactId=cA, PresentOnly=true)), 1, ...
+                "the copy made before is untouched");
+
+            function local_run(f, obs, mode, newFolder)
+                tc.chooseIn(findall(f, "Tag", "srcroot"), rootItem);
+                tc.typeIn(findall(f, "Tag", "mount"), char(mount));
+                tc.typeIn(findall(f, "Tag", "folder"), char(at(base + "/src")));
+                tc.typeIn(findall(f, "Tag", "pattern"), '*.dat');
+                list = findall(f, "Tag", "files");
+                tc.pressOn(findall(f, "Tag", "find"));
+                D = list.Data;
+                obs("files") = string(D.File);
+                [~, order] = sort(string(D.File));
+                obs("recorded") = string(D.CarasLabDB(order));
+                obs("use") = logical(D.Use(order));
+                if mode == "move"
+                    tc.tick(findall(f, "Tag", "unregistered"));
+                    tc.chooseIn(findall(f, "Tag", "mode"), "Move");
+                end
+                tc.chooseIn(findall(f, "Tag", "destroot"), rootItem);
+                tc.typeIn(findall(f, "Tag", "destmount"), char(mount));
+                tc.typeIn(findall(f, "Tag", "destfolder"), char(at(base)));
+                tc.typeIn(findall(f, "Tag", "newname"), char(newFolder));
+                tc.pressOn(findall(f, "Tag", "create"));
+                destBox = findall(f, "Tag", "destfolder");
+                tc.assertEqual(string(destBox.Value), at(base + "/" + newFolder), ...
+                    "Create folder makes the folder and goes into it");
+                obs("goesTo") = string(list.Data.("Goes to")(order));
+                setappdata(groot, "TagGuiTests_alerts", []);
+                setappdata(groot, "TagGuiTests_confirms", []);
+                if mode == "move"
+                    setappdata(groot, "TagGuiTests_confirmAnswer", "Move files");
+                else
+                    setappdata(groot, "TagGuiTests_confirmAnswer", "Copy files");
+                end
+                tc.pressOn(findall(f, "Tag", "start"));
+                tc.dismissAlert(f);
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
+                D = list.Data;
+                [~, order] = sort(string(D.File));
+                after = string(D.Status(order));
+                obs("after") = after(logical(obs("use")) | mode == "move");
+                c = getappdata(groot, "TagGuiTests_confirms");
+                tc.assertNumElements(c, 1, "one confirmation");
+                obs("question") = string(c(1).Message);
+                a = TagGuiTests.alerts();
+                tc.assertNumElements(a, 1, "one summary");
+                obs("summary") = string(a(1).Message);
+                obs("summaryTitle") = string(a(1).Title);
                 TagGuiTests.key(f, "escape", {});
             end
         end
@@ -2448,6 +2641,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("File disposition");
             TagGuiTests.closeWindows("Scan directories");
             TagGuiTests.closeWindows("Project ");
+            TagGuiTests.closeWindows("Copy or move files");
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
             if ~isempty(tc.App) && isvalid(tc.App)
                 delete(tc.App);
@@ -2667,6 +2861,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             if seen("asked") == 2
                 seen("touched") = TagGuiTests.setBack(file);
             end
+        end
+
+        function b = readBytes(file)
+            %READBYTES The bytes of FILE, as a row.
+            fid = fopen(file, "r");
+            assert(fid >= 0, "cannot read " + file);
+            b = reshape(fread(fid, Inf, "*uint8"), 1, []);
+            fclose(fid);
         end
 
         function writeBytes(root, rel, bytes)

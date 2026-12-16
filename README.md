@@ -2,8 +2,8 @@
 
 The MATLAB desktop app for the Caras Lab database: browse subjects, sessions,
 events and artifacts; add and correct events; edit tags, variables, projects and
-husbandry weights; check integrity; find and record missing files; manage the
-NAS directory searches. It is a person's tool (a programmatic `uifigure` app,
+husbandry weights; check integrity; find and record missing files; copy or move
+files with their records kept in step; manage the NAS directory searches. It is a person's tool (a programmatic `uifigure` app,
 `@CarasLabDBApp`); it does not record anything through an outbox.
 
 It needs the lab's PostgreSQL server (repository `CarasLabDB`) and the MATLAB
@@ -41,7 +41,7 @@ is never shown (`-Visible` to watch; `-PrefDir` for the MATLAB preferences
 folder):
 
 ```
-tests\Run-MatlabTests.ps1 -Admin postgres TagGuiTests FileRecoveryTests
+tests\Run-MatlabTests.ps1 -Admin postgres TagGuiTests FileRecoveryTests FileTransferTests
 ```
 
 The GUI tests need a database: set `CARASLABDB_MTEST_ADMIN` (or pass `-Admin`);

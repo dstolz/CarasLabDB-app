@@ -20,7 +20,8 @@ Layout:
 - `@CarasLabDBApp/`: the app, a class folder.
 - `external/CarasLabDB-client/`: the client, a git submodule (`@CarasLabDB`,
   `+labclient`, the Python and R packages, the shared test fixtures).
-- `tests/`: `tests/matlab` (`TagGuiTests`, `FileRecoveryTests`, `alertSpy/`),
+- `tests/`: `tests/matlab` (`TagGuiTests`, `FileRecoveryTests`, `FileTransferTests`,
+  `alertSpy/`),
   `run_matlab_tests.m`, `Run-MatlabTests.ps1`, `setup_test_paths.m`,
   `check_matlab_syntax.py`.
 - `examples/carasLabDBApp_demo.m`.
@@ -107,7 +108,32 @@ schema.
   the size or modification time changed is refused (`changedWhileRead`); the
   confirmation and
   the summary say that only the database's record changes, never the
-  file. In the tag editor the Delete key removes only a tag selected in the
+  file. Copy or move files (Ctrl+M, toolbar "Copy / move files…",
+  `showFileTransferDialog`, window "Copy or move files") finds files below a
+  folder of a mounted storage root (optionally its subfolders) by a
+  simplified name pattern (`CarasLabDBApp.namePattern`: `*`, `?`, `#`,
+  `[abc]`, `[!abc]`, `;` between alternatives, the whole name; or a regular
+  expression) and/or the browse tabs' tag grammar (recorded files only), and
+  copies or moves the ticked ones into a destination folder, which it can
+  create; it never deletes and never overwrites. Rules a change must keep:
+  every file goes through `CarasLabDBApp.transferFile` (database-free): a
+  copy is written to a hidden temporary name, read back and renamed into
+  place only when its checksum is the original's and, for a recorded file,
+  the recorded one; a move within one volume is a rename followed by a read
+  of the file at its new place; the record is written (through the
+  caller's function) only once the bytes are verified at the destination,
+  and if it fails the transfer is undone; a move to another volume removes
+  the original only after its copy is verified and recorded, and only if
+  the original is unchanged. Records: a move is `recordArtifactMove` (one
+  transaction); a copy is `addArtifact` with every column of the source
+  record as stored (attributes as the jsonb text read, never re-encoded; a
+  record whose attributes are not text, whose size is not the file's, whose
+  checksum is blake3, or that shares its file with another record is not
+  taken) and the `ok` check of the copy; a file not in CarasLabDB gets no
+  record, and its move is undone if CarasLabDB records those bytes at its
+  place after all. A destination where CarasLabDB has an active record is
+  refused. Progress (bytes, speed, time taken and left, Stop) is shown in
+  the window. In the tag editor the Delete key removes only a tag selected in the
   list (the Remove button also takes the typed one). `fileChecksum(ProgressFcn=)`
   reports bytes read per chunk, and a file not read whole to the size it had
   when the read began is `CarasLabDB:fileReadIncomplete`. Ctrl+? lists the shortcuts. Its settings persist
@@ -143,7 +169,7 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   its own preferences folder, a log, a timeout, and exit 3 with an `ACTION
   NEEDED` block if a dialog waits for a person. `TagGuiTests` (the app's browse
   filters, tag editor, variables editor, scan-directories and project dialogs,
-  driven with `matlab.uitest`) and `FileRecoveryTests` live here; `LabScratchDb`,
+  driven with `matlab.uitest`), `FileRecoveryTests` and `FileTransferTests` live here; `LabScratchDb`,
   `RecordingConnection` and the other shared fixtures come from
   `external/CarasLabDB-client/tests/matlab` (`setup_test_paths`). The database
   tests are opt-in through `CARASLABDB_MTEST_ADMIN` (see `LabScratchDb`; the
