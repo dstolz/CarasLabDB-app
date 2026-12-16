@@ -165,7 +165,7 @@ classdef FileTransferTests < matlab.unittest.TestCase
             err = [];
             try
                 CarasLabDBApp.transferFile(src, dst, ...
-                    RecordFcn=@(info) error("Test:db", "the database said no"));
+                    RecordFcn=@(info) FileTransferTests.refuse("the database said no"));
             catch err
             end
             tc.assertNotEmpty(err, "a failed record is an error");
@@ -228,7 +228,7 @@ classdef FileTransferTests < matlab.unittest.TestCase
             src = tc.write("from/a.dat", uint8('abc'));
             dst = tc.path("to/a.dat");
             tc.verifyError(@() CarasLabDBApp.transferFile(src, dst, Mode="move", ...
-                RecordFcn=@(info) error("Test:db", "no")), "CarasLabDBApp:notRecorded");
+                RecordFcn=@(info) FileTransferTests.refuse("no")), "CarasLabDBApp:notRecorded");
             tc.verifyEqual(FileTransferTests.read(src), uint8('abc'), "the file is back where it was");
             tc.verifyFalse(isfile(dst));
         end
@@ -267,7 +267,7 @@ classdef FileTransferTests < matlab.unittest.TestCase
             src = tc.write("from/b.dat", bytes);
             dst = tc.path("to/b.dat");
             tc.verifyError(@() CarasLabDBApp.transferFile(src, dst, Mode="move", Method="copy", ...
-                RecordFcn=@(info) error("Test:db", "no")), "CarasLabDBApp:notRecorded");
+                RecordFcn=@(info) FileTransferTests.refuse("no")), "CarasLabDBApp:notRecorded");
             tc.verifyEqual(FileTransferTests.read(src), bytes, "the original stays when the record fails");
             tc.verifyFalse(isfile(dst));
 
@@ -306,6 +306,12 @@ classdef FileTransferTests < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+        function r = refuse(why)
+            %REFUSE A record function that fails as a database would (it has an output, as RecordFcn's must).
+            r = [];
+            error("Test:db", "%s", why);
+        end
+
         function tf = matches(pattern, names)
             [re, why] = CarasLabDBApp.namePattern(pattern);
             assert(why == "", "pattern %s: %s", pattern, why);
