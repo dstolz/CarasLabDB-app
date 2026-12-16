@@ -13,7 +13,10 @@ classdef CarasLabDBApp < handle
 %   integrity report (Ctrl+I), from which a missing file is looked for by
 %   its checksum and its new place recorded; check whether the selected
 %   file is where it is recorded and, if it is missing, find it by its
-%   contents (Locate file…, Ctrl+O); list the NAS directories that
+%   contents (Locate file…, Ctrl+O); copy or move files found by name
+%   pattern and tags to another folder, with their records updated to
+%   match and nothing overwritten or deleted (Copy / move files…, Ctrl+M);
+%   list the NAS directories that
 %   are searched for new files, and how often (Ctrl+Shift+D; editable by the
 %   schema owner or a login granted it); export any filtered table to the base
 %   workspace; and run vetted read-only custom SQL with history recall.
@@ -74,6 +77,7 @@ classdef CarasLabDBApp < handle
         saved = showFileDispositionDialog(obj, artifactId)
         nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
         nRecorded = showFileAccessDialog(obj, artifactId)
+        nDone = showFileTransferDialog(obj)
         showHusbandryEntry(obj)
         showIntegrityReport(obj)
         showScanDirectoriesDialog(obj)
@@ -100,6 +104,8 @@ classdef CarasLabDBApp < handle
         t = wallClockTime(day, hh, mm, opts)
         a = fileAccess(mount, rel, opts)
         [kind, label, text] = recoveryVerdict(c)
+        [re, why] = namePattern(pattern, opts)
+        out = transferFile(src, dst, opts)
         s = formatValue(v)
         tf = confirmChanges(fig, what, changes, note)
         s = describeRow(db, kind, entityId)
@@ -339,6 +345,7 @@ classdef CarasLabDBApp < handle
             %   Ctrl+O Locate the selected artifact's file ·
             %   Ctrl+Shift+D Scan directories (tested before Ctrl+D) ·
             %   Ctrl+H Daily husbandry · Ctrl+I Integrity report ·
+            %   Ctrl+M Copy or move files ·
             %   Enter Apply filters (browse tabs) ·
             %   Ctrl+Enter Run (Custom SQL tab) · Escape Clear filters ·
             %   Ctrl+? Shortcut list. Keep CarasLabDBApp.showShortcutHelp
@@ -390,6 +397,8 @@ classdef CarasLabDBApp < handle
                 obj.onHusbandry();
             elseif key == "i" && ctrl
                 obj.onIntegrity();
+            elseif key == "m" && ctrl
+                obj.onCopyMoveFiles();
             elseif key == "r" && ctrl
                 obj.onReload();
             end
@@ -507,6 +516,15 @@ classdef CarasLabDBApp < handle
         function onIntegrity(obj, ~, ~)
             %ONINTEGRITY Show the database integrity report (Ctrl+I).
             obj.showIntegrityReport();
+        end
+
+        function onCopyMoveFiles(obj, ~, ~)
+            %ONCOPYMOVEFILES Copy or move files, with their records (Ctrl+M).
+            try
+                obj.showFileTransferDialog();
+            catch transferErr
+                uialert(obj.Fig, string(transferErr.message), "Copy or move files");
+            end
         end
 
         function onScanDirectories(obj, ~, ~)
