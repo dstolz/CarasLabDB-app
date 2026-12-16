@@ -28,8 +28,8 @@ function nDone = showFileTransferDialog(obj)
 %   go and what happened to it. A file is taken when its Use box is ticked;
 %   a recorded file is ticked, one not recorded only with "Include files
 %   not in CarasLabDB". A file that cannot be taken says why: several
-%   records describe it, its size is not the recorded size, its checksum
-%   (blake3) cannot be computed here, or its record cannot be copied exactly.
+%   records describe it, its size is not the recorded size, or its checksum
+%   (blake3) cannot be computed here.
 %
 %   2. Where to. A storage location, the folder it is at on this computer,
 %   a folder below it, and "Keep subfolders" (files found in subfolders go
@@ -37,7 +37,7 @@ function nDone = showFileTransferDialog(obj)
 %   into it). "New folder" + Create folder (Ctrl+N) makes a folder in the
 %   destination and makes it the destination; a destination that does not
 %   exist yet is created after asking. Operation: Copy or Move. A note,
-%   kept with the history of a move.
+%   kept with the record of each copy or move.
 %
 %   3. Copy files… / Move files… (Ctrl+S). Each ticked file is checked
 %   first: nothing may be at its destination on disk (nothing is ever
@@ -50,14 +50,15 @@ function nDone = showFileTransferDialog(obj)
 %       one CarasLabDB records (a recorded file) and the original's. A move
 %       within one volume renames the file, which changes no byte, and then
 %       reads it once to check it;
-%     * the records: a copy of a recorded file is registered as a new
-%       record of the same file at its new place (CarasLabDB.addArtifact:
-%       the same event, checksum, algorithm, size, role, format, animal,
-%       session and attributes, the attributes sent as the text the
-%       database stored) with the 'ok' check just made of it
-%       (addArtifactVerification); a move is CarasLabDB.recordArtifactMove,
-%       in one transaction: the record at the new place, the check, and a
-%       'moved' entry in the file's history (the old record keeps its path).
+%     * the records: a copy of a recorded file is
+%       CarasLabDB.recordArtifactCopy, in one transaction: a new record of
+%       the same file at its new place (the source record's event,
+%       checksum, algorithm, size, role, format, animal, session and
+%       attributes, as stored), the 'ok' check just made of it, and the
+%       record that it is a copy of the source (lab.artifact_copy); a move
+%       is CarasLabDB.recordArtifactMove, in one transaction: the record at
+%       the new place, the check, and a 'moved' entry in the file's history
+%       (the old record keeps its path).
 %       Neither copies the file's tags or variables. A file not recorded is
 %       copied or moved without a record; a move of one is refused if
 %       CarasLabDB records those bytes at its place after all (a path spelled
@@ -81,7 +82,7 @@ function nDone = showFileTransferDialog(obj)
 %   between sessions (getpref/setpref, through the app's preferences).
 %
 %   See also CARASLABDBAPP.TRANSFERFILE, CARASLABDBAPP.NAMEPATTERN,
-%   CARASLABDB/RECORDARTIFACTMOVE, CARASLABDB/ADDARTIFACT, CARASLABDBAPP.FILEACCESS.
+%   CARASLABDB/RECORDARTIFACTMOVE, CARASLABDB/RECORDARTIFACTCOPY, CARASLABDBAPP.FILEACCESS.
 
     arguments
         obj (1,1) CarasLabDBApp
@@ -222,9 +223,9 @@ function nDone = showFileTransferDialog(obj)
         "Tooltip", "Copy: the original stays. Move: the original goes once its copy is verified and recorded.", ...
         "ValueChangedFcn", @(~,~) onModeChanged());
     local_at(modeDd, 4, 2);
-    local_at(uilabel(dg, "Text", "Note on a move", "HorizontalAlignment", "right"), 4, 3);
-    noteEf = uieditfield(dg, "text", "Tag", "note", "Placeholder", "optional; kept with the file's history", ...
-        "Tooltip", "Stored with the record of each move");
+    local_at(uilabel(dg, "Text", "Note (optional)", "HorizontalAlignment", "right"), 4, 3);
+    noteEf = uieditfield(dg, "text", "Tag", "note", "Placeholder", "kept with the record of each copy or move", ...
+        "Tooltip", "Stored with the record of each recorded file's copy or move");
     local_at(noteEf, 4, [4 6]);
 
     % ---- progress -------------------------------------------------------------
@@ -376,10 +377,8 @@ function nDone = showFileTransferDialog(obj)
     function onModeChanged()
         if string(modeDd.Value) == "move"
             startBtn.Text = "Move files…";
-            noteEf.Enable = "on";
         else
             startBtn.Text = "Copy files…";
-            noteEf.Enable = "off";
         end
         showFiles();
     end
@@ -529,9 +528,6 @@ function nDone = showFileTransferDialog(obj)
         end
         for k = 1:numel(inputs)
             inputs{k}.Enable = state;
-        end
-        if ~tf && string(modeDd.Value) ~= "move"
-            noteEf.Enable = "off";
         end
         tbl.Enable = state;
         if tf
@@ -819,7 +815,7 @@ function nDone = showFileTransferDialog(obj)
         end
         keepSub = keepSubCb.Value && searched.Recursive;
         note = strtrim(string(noteEf.Value));
-        if strlength(note) == 0 || mode ~= "move"
+        if strlength(note) == 0
             note = string(missing);
         end
 
@@ -924,7 +920,7 @@ function nDone = showFileTransferDialog(obj)
                 end
                 recordFcn = [];
                 if r.Registered && mode == "copy"
-                    recordFcn = @(info) local_registerCopy(db, r, destRid, r.DstRel, info);
+                    recordFcn = @(info) local_registerCopy(db, r, destRid, r.DstRel, info, note);
                 elseif r.Registered
                     recordFcn = @(info) local_recordMove(db, r, destRid, r.DstRel, info, note);
                 elseif mode == "move"
@@ -1029,8 +1025,7 @@ end
 % =============================================================================
 function files = local_noFiles()
     files = struct("Abs", {}, "Rel", {}, "Name", {}, "Sub", {}, "Bytes", {}, ...
-        "Registered", {}, "Ids", {}, "Checksum", {}, "Algo", {}, "RecSize", {}, "Event", {}, ...
-        "Role", {}, "Format", {}, "Subject", {}, "Session", {}, "Attr", {}, ...
+        "Registered", {}, "Ids", {}, "Checksum", {}, "Algo", {}, "RecSize", {}, ...
         "Problem", {}, "Use", {}, "Status", {}, "Done", {}, "Dst", {}, "DstRel", {});
 end
 
@@ -1044,8 +1039,7 @@ function r = local_file(path, rel, folder, bytes, A, hits)
     end
     r = struct("Abs", path, "Rel", rel, "Name", nm + ext, "Sub", sub, "Bytes", bytes, ...
         "Registered", ~isempty(hits), "Ids", strings(1, 0), "Checksum", "", "Algo", "", ...
-        "RecSize", NaN, "Event", "", "Role", "", "Format", "", "Subject", "", "Session", "", ...
-        "Attr", string(missing), "Problem", "", "Use", false, "Status", "", "Done", false, ...
+        "RecSize", NaN, "Problem", "", "Use", false, "Status", "", "Done", false, ...
         "Dst", "", "DstRel", "");
     if isempty(hits)
         return
@@ -1056,12 +1050,6 @@ function r = local_file(path, rel, folder, bytes, A, hits)
     r.Checksum = lower(strtrim(local_text(A.checksum(h))));
     r.Algo = local_text(A.checksum_algo(h));
     r.RecSize = local_num(A.size_bytes(h));
-    r.Event = local_text(A.produced_by_event_id(h));
-    r.Role = local_text(A.role(h));
-    r.Format = local_text(A.format(h));
-    r.Subject = local_text(A.subject_id(h));
-    r.Session = local_text(A.session_id(h));
-    [r.Attr, attrOk] = local_jsonText(A.attributes(h));
     r.Use = true;
     if numel(hits) > 1
         r.Problem = "several CarasLabDB records (" + strjoin(ids, ", ") + ") describe this " + ...
@@ -1072,13 +1060,6 @@ function r = local_file(path, rel, folder, bytes, A, hits)
     elseif ~isnan(r.RecSize) && r.RecSize ~= bytes
         r.Problem = "its size on disk (" + local_bytes(bytes) + ") is not its recorded size (" + ...
             local_bytes(r.RecSize) + "): it is not the recorded file";
-    elseif ~isnan(r.RecSize) && (r.RecSize ~= round(r.RecSize) || r.RecSize > flintmax)
-        r.Problem = "its recorded size cannot be copied exactly";
-    elseif ~attrOk
-        r.Problem = "its record's attributes could not be read as text, so they could not be " + ...
-            "copied exactly";
-    elseif strlength(r.Event) == 0
-        r.Problem = "its record names no producing event";
     end
     if strlength(r.Problem) > 0
         r.Use = false;
@@ -1150,32 +1131,13 @@ end
 % =============================================================================
 % The records
 % =============================================================================
-function res = local_registerCopy(db, r, rid, rel, info)
-    %LOCAL_REGISTERCOPY A copy of a recorded file: a new record of the same file at its new place.
-    %   Every column is the source record's as stored (the attributes as the
-    %   JSON text the database printed); created_by is the current person.
-    sizeArg = [];
-    if ~isnan(r.RecSize)
-        sizeArg = r.RecSize;
-    end
-    attrs = [];
-    if ~ismissing(r.Attr)
-        attrs = CarasLabDB.jsonText(r.Attr);
-    end
-    aid = db.addArtifact(ProducedByEventId=r.Event, StorageRootId=rid, RelativePath=rel, ...
-        Checksum=r.Checksum, ChecksumAlgo=r.Algo, SizeBytes=sizeArg, Role=local_orMissing(r.Role), ...
-        Format=local_orMissing(r.Format), SubjectId=local_orMissing(r.Subject), ...
-        SessionId=local_orMissing(r.Session), Attributes=attrs);
-    res = struct("Id", aid, "Warning", "");
-    % The record exists from here on: a failure to store the check must not
-    % undo the copy it describes.
-    try
-        db.addArtifactVerification(ArtifactId=aid, Status="ok", ObservedChecksum=info.Hash, ...
-            VerifiedAt=info.HashedAt);
-    catch verErr
-        res.Warning = "the copy is recorded (artifact " + aid + "), but the check made of it " + ...
-            "could not be stored: " + string(verErr.message);
-    end
+function res = local_registerCopy(db, r, rid, rel, info, note)
+    %LOCAL_REGISTERCOPY A copy of a recorded file: CarasLabDB.recordArtifactCopy, one transaction.
+    %   The copy's row (every column of the source's as stored), the check
+    %   just made of it, and the record that it is a copy of the source.
+    out = db.recordArtifactCopy(r.Ids(1), StorageRootId=rid, RelativePath=rel, ...
+        ObservedChecksum=info.Hash, VerifiedAt=info.HashedAt, Note=note);
+    res = struct("Id", out.CopyArtifactId, "Warning", "");
 end
 
 function res = local_recordMove(db, r, rid, rel, info, note)
@@ -1211,12 +1173,6 @@ function res = local_notRecordedAfterAll(db, r, srcRid, info)
     res = struct("Id", "", "Warning", "");
 end
 
-function s = local_orMissing(s)
-    if strlength(s) == 0
-        s = string(missing);
-    end
-end
-
 % =============================================================================
 % Texts
 % =============================================================================
@@ -1246,10 +1202,10 @@ function q = local_question(rows, mode, skipped, fromPlace, toPlace, keepSub, de
                 "file's history. The old record and its path are kept." + newline;
         else
             q = q + "• " + string(nRec) + " recorded in CarasLabDB: each copy is checked against " + ...
-                "the recorded checksum and registered as a new record of the same file at " + ...
-                destRoot + " (same event, checksum, size, role, format, animal, session and " + ...
-                "attributes), with the check just made of it. The original and its record " + ...
-                "stay as they are." + newline;
+                "the recorded checksum and registered, in one step, as a new record of the same " + ...
+                "file at " + destRoot + " (same event, checksum, size, role, format, animal, " + ...
+                "session and attributes), with the check just made of it and the record that " + ...
+                "it is a copy of the original. The original and its record stay as they are." + newline;
         end
         q = q + "   Tags and variables stay with the original record." + newline;
     end
@@ -1283,7 +1239,10 @@ function s = local_doneText(r, mode, out)
     else
         s = "Copied and verified";
     end
-    if r.Registered
+    if r.Registered && mode == "copy"
+        rec = out.Recorded;
+        s = s + "; recorded as artifact " + rec.Id + ", a copy of " + r.Ids(1);
+    elseif r.Registered
         rec = out.Recorded;
         s = s + "; recorded as artifact " + rec.Id;
     else
@@ -1690,26 +1649,6 @@ function s = local_text(col)
         s = reshape(string(col), [], 1);
     end
     s(ismissing(s)) = "";
-end
-
-function [s, ok] = local_jsonText(v)
-    %LOCAL_JSONTEXT A fetched jsonb value as its text (missing for NULL); OK false if it is not text.
-    s = string(missing);
-    ok = true;
-    if iscell(v)
-        v = v{1};
-    end
-    if isempty(v) || (isstring(v) && all(ismissing(v)))
-        return
-    end
-    if (isstring(v) && isscalar(v)) || ischar(v)
-        s = string(v);
-        if strlength(strtrim(s)) == 0
-            s = string(missing);
-        end
-    else
-        ok = false;     % never re-encoded: the copy would not be the stored value
-    end
 end
 
 function v = local_num(x)

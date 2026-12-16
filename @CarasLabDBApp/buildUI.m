@@ -68,9 +68,9 @@ function buildUI(obj)
         "ValueChangedFcn", @(s,e) obj.onRefresh(s,e));
 
     % ---- toolbar, row 2: the selected row -----------------------------------
-    rb = uigridlayout(root, [1 9]);
+    rb = uigridlayout(root, [1 10]);
     rb.Layout.Row = 2; rb.Layout.Column = 1;
-    rb.ColumnWidth = {90, 130, 80, 100, 90, 70, 110, '1x', 150};
+    rb.ColumnWidth = {90, 130, 80, 100, 90, 70, 110, 90, '1x', 150};
     rb.Padding = [0 0 0 0];
 
     uilabel(rb, "Text", "Selected row:", "HorizontalAlignment", "right");
@@ -93,6 +93,10 @@ function buildUI(obj)
         "Tooltip", "Is the selected artifact's file where it is recorded? If it is " + ...
         "missing, find it by its contents (Ctrl+O)", ...
         "ButtonPushedFcn", @(s,e) obj.onLocateFile(s,e));
+    uibutton(rb, "Text", "Copy of…", ...
+        "Tooltip", "What the selected artifact's file is a copy of; mark it a copy of another " + ...
+        "record of the same bytes (Ctrl+Shift+C)", ...
+        "ButtonPushedFcn", @(s,e) obj.onArtifactCopies(s,e));
     uilabel(rb, "Text", "");   % spacer
     % Not an action on the selected row: at the far end of the row, where
     % there is room for it.

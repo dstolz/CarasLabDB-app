@@ -16,6 +16,8 @@ classdef CarasLabDBApp < handle
 %   contents (Locate file…, Ctrl+O); copy or move files found by name
 %   pattern and tags to another folder, with their records updated to
 %   match and nothing overwritten or deleted (Copy / move files…, Ctrl+M);
+%   see and record which file the selected artifact's file is a copy of
+%   (Copy of…, Ctrl+Shift+C);
 %   list the NAS directories that
 %   are searched for new files, and how often (Ctrl+Shift+D; editable by the
 %   schema owner or a login granted it); export any filtered table to the base
@@ -78,6 +80,7 @@ classdef CarasLabDBApp < handle
         nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
         nRecorded = showFileAccessDialog(obj, artifactId)
         nDone = showFileTransferDialog(obj)
+        nMarked = showArtifactCopyDialog(obj, artifactId)
         showHusbandryEntry(obj)
         showIntegrityReport(obj)
         showScanDirectoriesDialog(obj)
@@ -345,7 +348,7 @@ classdef CarasLabDBApp < handle
             %   Ctrl+O Locate the selected artifact's file ·
             %   Ctrl+Shift+D Scan directories (tested before Ctrl+D) ·
             %   Ctrl+H Daily husbandry · Ctrl+I Integrity report ·
-            %   Ctrl+M Copy or move files ·
+            %   Ctrl+M Copy or move files · Ctrl+Shift+C Copies of the selected artifact ·
             %   Enter Apply filters (browse tabs) ·
             %   Ctrl+Enter Run (Custom SQL tab) · Escape Clear filters ·
             %   Ctrl+? Shortcut list. Keep CarasLabDBApp.showShortcutHelp
@@ -379,6 +382,8 @@ classdef CarasLabDBApp < handle
                 obj.onAddMenu("project");
             elseif key == "f" && ctrl && shift
                 obj.onFileDisposition();
+            elseif key == "c" && ctrl && shift
+                obj.onArtifactCopies();
             elseif key == "d" && ctrl && shift
                 obj.onScanDirectories();
             elseif key == "e" && ctrl
@@ -516,6 +521,25 @@ classdef CarasLabDBApp < handle
         function onIntegrity(obj, ~, ~)
             %ONINTEGRITY Show the database integrity report (Ctrl+I).
             obj.showIntegrityReport();
+        end
+
+        function onArtifactCopies(obj, ~, ~)
+            %ONARTIFACTCOPIES Which file the selected artifact's file is a copy of; mark one (Ctrl+Shift+C).
+            d = obj.pCurrentTabDef();
+            if isempty(d) || d.Entity ~= "artifact"
+                uialert(obj.Fig, "Select a file on the Artifacts tab to see or record what it " + ...
+                    "is a copy of.", "Copies of a file");
+                return
+            end
+            [~, id] = obj.pRequireSelection("Copies of a file", "Select a row first.");
+            if ismissing(id)
+                return
+            end
+            try
+                obj.showArtifactCopyDialog(id);
+            catch copyErr
+                uialert(obj.Fig, string(copyErr.message), "Copies of a file");
+            end
         end
 
         function onCopyMoveFiles(obj, ~, ~)

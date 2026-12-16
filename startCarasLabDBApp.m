@@ -26,7 +26,7 @@ arguments
 end
 
 % The interface version this app was written for (labclient.Api.Version).
-needed = 10;
+needed = 11;
 
 root = string(fileparts(mfilename("fullpath")));
 addpath(root);
