@@ -124,16 +124,21 @@ schema.
   caller's function) only once the bytes are verified at the destination,
   and if it fails the transfer is undone; a move to another volume removes
   the original only after its copy is verified and recorded, and only if
-  the original is unchanged. Records: a move is `recordArtifactMove` (one
-  transaction); a copy is `addArtifact` with every column of the source
-  record as stored (attributes as the jsonb text read, never re-encoded; a
-  record whose attributes are not text, whose size is not the file's, whose
-  checksum is blake3, or that shares its file with another record is not
-  taken) and the `ok` check of the copy; a file not in CarasLabDB gets no
-  record, and its move is undone if CarasLabDB records those bytes at its
-  place after all. A destination where CarasLabDB has an active record is
-  refused. Progress (bytes, speed, time taken and left, Stop) is shown in
-  the window. In the tag editor the Delete key removes only a tag selected in the
+  the original is unchanged. Records: a move is `recordArtifactMove` and a
+  copy `recordArtifactCopy` (each one transaction: the row at the new place
+  copied as stored from the source's, the `ok` check, and the `moved`
+  disposition or the `lab.artifact_copy` record); a record whose size is not
+  the file's, whose checksum is blake3, or that shares its file with another
+  record is not taken; a file not in CarasLabDB gets no record, and its move
+  is undone if CarasLabDB records those bytes at its place after all. A
+  destination where CarasLabDB has an active record is refused. Progress
+  (bytes, speed, time taken and left, Stop) is shown in the window. Copy
+  of… (Ctrl+Shift+C, Artifacts tab, `showArtifactCopyDialog`, window
+  "Copies of a file") shows what the selected file is a copy of and the
+  copies made of it (`getArtifactCopies`), lists the other current records
+  of the same bytes (same checksum and algorithm) at other places, and marks
+  one pair a copy and its source (`markArtifactCopy`, either direction)
+  after a confirmation; the database's refusal is shown as it is. In the tag editor the Delete key removes only a tag selected in the
   list (the Remove button also takes the typed one). `fileChecksum(ProgressFcn=)`
   reports bytes read per chunk, and a file not read whole to the size it had
   when the read began is `CarasLabDB:fileReadIncomplete`. Ctrl+? lists the shortcuts. Its settings persist

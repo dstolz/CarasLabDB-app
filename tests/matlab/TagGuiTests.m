@@ -612,13 +612,13 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             % button, and Ctrl+? lists their shortcuts.
             m = tc.mainParts();
             for txt = ["Variables…", "Retract…", "File…", "Locate file…", "Husbandry…", "Integrity…", ...
-                    "Add Project", "Copy / move files…"]
+                    "Add Project", "Copy / move files…", "Copy of…"]
                 tc.verifyNumElements(findall(m.Fig, "Type", "uibutton", "Text", txt), 1, txt);
             end
             TagGuiTests.key(m.Fig, "slash", {'control'}, '?');
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
-            for shortcut = ["Ctrl+L ", "Ctrl+Delete ", "Ctrl+Shift+F ", "Ctrl+O ", "Ctrl+H ", "Ctrl+I ", "Ctrl+D ", "Ctrl+E ", "Ctrl+Shift+P ", "Ctrl+M "]
+            for shortcut = ["Ctrl+L ", "Ctrl+Delete ", "Ctrl+Shift+F ", "Ctrl+O ", "Ctrl+H ", "Ctrl+I ", "Ctrl+D ", "Ctrl+E ", "Ctrl+Shift+P ", "Ctrl+M ", "Ctrl+Shift+C "]
                 tc.verifySubstring(a.Message, shortcut);
             end
             tc.dismissAlertDialog(m.Fig);
@@ -1595,6 +1595,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             V = db.getArtifactVerifications(ArtifactId=cA);
             tc.verifyEqual(LabScratchDb.column(V, "status"), "ok");
             tc.verifyEqual(LabScratchDb.column(V, "observed_checksum"), chkA);
+            K = db.getArtifactCopies(ArtifactId=cA);
+            tc.assertEqual(height(K), 1, "the copy is recorded as a copy, with its row and check");
+            tc.verifyEqual(LabScratchDb.column(K, "source_artifact_id"), aA);
             CB = db.getArtifacts(StorageRootId=fx.RootId, RelativePath=base + "/copies/sub/b.dat", PresentOnly=true);
             tc.assertEqual(height(CB), 1);
             tc.verifyEqual(string(fx.scalar("SELECT (size_bytes IS NULL)::text FROM lab.artifact " + ...
@@ -1692,6 +1695,73 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 tc.assertNumElements(a, 1, "one summary");
                 obs("summary") = string(a(1).Message);
                 obs("summaryTitle") = string(a(1).Title);
+                TagGuiTests.key(f, "escape", {});
+            end
+        end
+
+        function copiesWindowMarksAFileACopyOfAnother(tc)
+            % Copy of… (Ctrl+Shift+C) on the Artifacts tab: the other current
+            % records of the same bytes at other places are listed (not one
+            % of other bytes); marking asks first, writes one copy record
+            % (the selected file a copy of the chosen one, with the note),
+            % and changes no file and no other record; marking it again is
+            % refused by the database, and the window says so.
+            db = tc.Fx.Db;
+            fx = tc.Fx;
+            m = tc.mainParts();
+            w = fx.makeWorld("gui-copies", 0);
+            chk = fx.checksum(fx.next());
+            add = @(rel, c) db.addArtifact(ProducedByEventId=w.EventId, StorageRootId=fx.RootId, ...
+                RelativePath="mt/" + w.Key + "/" + rel, Checksum=c, SubjectId=w.SubjectId, ...
+                SessionId=w.SessionId);
+            aSource = add("raw.dat", chk);
+            aCopy = add("backup/raw.dat", chk);
+            add("other.dat", fx.checksum(fx.next()));      % other bytes: not listed
+            tc.App.refreshActiveTab();
+            tc.selectRow("artifacts", aCopy);
+            obs = tc.withWindow("Copies of a file", ...
+                @() TagGuiTests.key(m.Fig, "c", {'control', 'shift'}, char(3)), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("listed"), aSource, "only the same bytes at another place");
+            tc.verifySubstring(obs("before"), "CarasLabDB records it as a copy of nothing.");
+            tc.verifySubstring(obs("question"), "Copy:      " + "mtest-root:mt/" + w.Key + "/backup/raw.dat");
+            tc.verifySubstring(obs("question"), "Copied from: mtest-root:mt/" + w.Key + "/raw.dat");
+            tc.verifySubstring(obs("question"), "Both files and both records stay exactly as they are");
+            tc.verifyEqual(obs("summaryTitle"), "Copy recorded");
+            tc.verifySubstring(obs("after"), "It is a copy of mtest-root:mt/" + w.Key + "/raw.dat");
+            tc.verifyEqual(obs("againTitle"), "Not recorded", "a file is a copy of one file");
+            K = db.getArtifactCopies(ArtifactId=aCopy);
+            tc.assertEqual(height(K), 1);
+            tc.verifyEqual(LabScratchDb.column(K, "source_artifact_id"), aSource);
+            tc.verifyEqual(LabScratchDb.column(K, "note"), "backup before the clean-up");
+            tc.verifyNumElements(LabScratchDb.column(db.getArtifacts(PresentOnly=true, ...
+                SessionId=w.SessionId), "artifact_id"), 3, "every file is still present");
+
+            function local_steps(f, obs)
+                list = findall(f, "Tag", "others");
+                obs("listed") = string(list.Data.Artifact);
+                about = findall(f, "Tag", "about");
+                obs("before") = string(about.Text);
+                tc.chooseIn(list, [1 1]);
+                tc.typeIn(findall(f, "Tag", "note"), 'backup before the clean-up');
+                setappdata(groot, "TagGuiTests_alerts", []);
+                setappdata(groot, "TagGuiTests_confirms", []);
+                setappdata(groot, "TagGuiTests_confirmAnswer", "Mark as copy");
+                mark = findall(f, "Tag", "mark");
+                tc.pressOn(mark);
+                tc.dismissAlert(f);
+                c = getappdata(groot, "TagGuiTests_confirms");
+                obs("question") = string(c(1).Message);
+                a = TagGuiTests.alerts();
+                obs("summaryTitle") = string(a(1).Title);
+                obs("after") = string(about.Text);
+                setappdata(groot, "TagGuiTests_alerts", []);
+                tc.chooseIn(list, [1 1]);
+                tc.pressOn(mark);
+                tc.dismissAlert(f);
+                a = TagGuiTests.alerts();
+                obs("againTitle") = string(a(1).Title);
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
                 TagGuiTests.key(f, "escape", {});
             end
         end
@@ -2642,6 +2712,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("Scan directories");
             TagGuiTests.closeWindows("Project ");
             TagGuiTests.closeWindows("Copy or move files");
+            TagGuiTests.closeWindows("Copies of a file");
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
             if ~isempty(tc.App) && isvalid(tc.App)
                 delete(tc.App);
