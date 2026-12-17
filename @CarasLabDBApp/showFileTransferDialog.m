@@ -59,7 +59,11 @@ function nDone = showFileTransferDialog(obj)
 %       is CarasLabDB.recordArtifactMove, in one transaction: the record at
 %       the new place, the check, and a 'moved' entry in the file's history
 %       (the old record keeps its path).
-%       Neither copies the file's tags or variables. A file not recorded is
+%       Both end by carrying the source record's tags and variables onto
+%       the record at the new place, overwriting nothing recorded there; what
+%       could not be carried (a retired tag, a single-valued tag or a
+%       variable that record already has otherwise) is listed in the file's
+%       Status and the summary. A file not recorded is
 %       copied or moved without a record; a move of one is refused if
 %       CarasLabDB records those bytes at its place after all (a path spelled
 %       with other letter case, a record added since the search);
@@ -1135,17 +1139,37 @@ function res = local_registerCopy(db, r, rid, rel, info, note)
     %LOCAL_REGISTERCOPY A copy of a recorded file: CarasLabDB.recordArtifactCopy, one transaction.
     %   The copy's row (every column of the source's as stored), the check
     %   just made of it, and the record that it is a copy of the source.
+    quiet = local_quietNotCarried(); %#ok<NASGU>
     out = db.recordArtifactCopy(r.Ids(1), StorageRootId=rid, RelativePath=rel, ...
         ObservedChecksum=info.Hash, VerifiedAt=info.HashedAt, Note=note);
-    res = struct("Id", out.CopyArtifactId, "Warning", "");
+    res = local_result(out.CopyArtifactId, out);
 end
 
 function res = local_recordMove(db, r, rid, rel, info, note)
     %LOCAL_RECORDMOVE A move of a recorded file: CarasLabDB.recordArtifactMove, one transaction.
+    quiet = local_quietNotCarried(); %#ok<NASGU>
     out = db.recordArtifactMove(r.Ids(1), StorageRootId=rid, RelativePath=rel, ...
         OccurredAt=info.TransferredAt, ObservedChecksum=info.Hash, VerifiedAt=info.HashedAt, ...
         Note=note);
-    res = struct("Id", out.SuccessorArtifactId, "Warning", "");
+    res = local_result(out.SuccessorArtifactId, out);
+end
+
+function res = local_result(id, out)
+    %LOCAL_RESULT What the Status says about a recorded copy or move: its record and what was carried.
+    res = struct("Id", id, "Warning", "", "Carried", "");
+    nTags = numel(out.TagsCarried);
+    res.Carried = string(nTags) + " tag(s) and " + string(out.VariablesCarried) + ...
+        " variable value(s) carried";
+    if ~isempty(out.NotCarried)
+        res.Warning = "not carried to the new record: " + strjoin(reshape(out.NotCarried, 1, []), "; ");
+    end
+end
+
+function restore = local_quietNotCarried()
+    %LOCAL_QUIETNOTCARRIED Keep CarasLabDB:notCarried out of the Command Window while recording.
+    %   The window shows the same in the file's Status and the summary.
+    state = warning("off", "CarasLabDB:notCarried");
+    restore = onCleanup(@() warning(state));
 end
 
 function res = local_notRecordedAfterAll(db, r, srcRid, info)
@@ -1207,7 +1231,8 @@ function q = local_question(rows, mode, skipped, fromPlace, toPlace, keepSub, de
                 "session and attributes), with the check just made of it and the record that " + ...
                 "it is a copy of the original. The original and its record stay as they are." + newline;
         end
-        q = q + "   Tags and variables stay with the original record." + newline;
+        q = q + "   Each record's tags and variables are carried to the new record; nothing " + ...
+            "already recorded there is overwritten." + newline;
     end
     if n - nRec > 0
         q = q + "• " + string(n - nRec) + " not in CarasLabDB: " + past + ...
@@ -1241,10 +1266,11 @@ function s = local_doneText(r, mode, out)
     end
     if r.Registered && mode == "copy"
         rec = out.Recorded;
-        s = s + "; recorded as artifact " + rec.Id + ", a copy of " + r.Ids(1);
+        s = s + "; recorded as artifact " + rec.Id + ", a copy of " + r.Ids(1) + ...
+            " (" + rec.Carried + ")";
     elseif r.Registered
         rec = out.Recorded;
-        s = s + "; recorded as artifact " + rec.Id;
+        s = s + "; recorded as artifact " + rec.Id + " (" + rec.Carried + ")";
     else
         s = s + "; not in CarasLabDB, so nothing recorded";
     end

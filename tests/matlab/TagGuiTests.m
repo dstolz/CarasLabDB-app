@@ -1548,6 +1548,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             aB = db.addArtifact(ProducedByEventId=w.EventId, StorageRootId=fx.RootId, ...
                 RelativePath=base + "/src/sub/b.dat", Checksum=chkB, Role="raw", ...
                 SubjectId=w.SubjectId, SessionId=w.SessionId);
+            db.addTag("artifact", aA, ["pilot", "stage:raw"]);
+            depth = "xfer depth " + w.Key;
+            db.setVariable("artifact", aA, depth, 250.5, Units="um");
             rootItem = "mtest-root (" + string(fx.RootId) + ")";
 
             % ---- 1. copy -------------------------------------------------------
@@ -1562,6 +1565,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.verifyEqual(obs("use"), [true; true; false], "a file not in CarasLabDB is not ticked");
             q = obs("question");
             tc.verifySubstring(q, "Copy 2 file(s)");
+            tc.verifySubstring(q, "tags and variables are carried to the new record");
             tc.verifySubstring(q, "2 recorded in CarasLabDB");
             tc.verifySubstring(q, "(keeping their subfolders)");
             tc.verifySubstring(q, "Nothing is overwritten and nothing is deleted.");
@@ -1571,6 +1575,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             after = obs("after");
             tc.verifyTrue(all(startsWith(after, "Copied and verified; recorded as artifact ")), ...
                 strjoin(after, " | "));
+            tc.verifySubstring(after(1), "(2 tag(s) and 1 variable value(s) carried)");
             goesTo = obs("goesTo");
             tc.verifyTrue(endsWith(goesTo(2), ":" + base + "/copies/sub/b.dat"), goesTo(2));
 
@@ -1602,6 +1607,12 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             V = db.getArtifactVerifications(ArtifactId=cA);
             tc.verifyEqual(LabScratchDb.column(V, "status"), "ok");
             tc.verifyEqual(LabScratchDb.column(V, "observed_checksum"), chkA);
+            tc.verifyEqual(sort(LabScratchDb.column(db.getEntityTags("artifact", cA), "tag")), ...
+                ["stage:raw"; "tag:pilot"], "the copy has the file's tags");
+            tc.verifyEqual(LabScratchDb.column(db.getVariables("artifact", cA), "value"), "250.5", ...
+                "and its variable, every digit");
+            tc.verifyEqual(sort(LabScratchDb.column(db.getEntityTags("artifact", aA), "tag")), ...
+                ["stage:raw"; "tag:pilot"], "the original keeps its own");
             K = db.getArtifactCopies(ArtifactId=cA);
             tc.assertEqual(height(K), 1, "the copy is recorded as a copy, with its row and check");
             tc.verifyEqual(LabScratchDb.column(K, "source_artifact_id"), aA);
@@ -1647,6 +1658,13 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 tc.verifyEqual(string(S.checksum(1)), chk(k));
                 tc.verifyEqual(LabScratchDb.column(db.getArtifactVerifications( ...
                     ArtifactId=string(S.artifact_id(1))), "status"), "ok");
+                if k == 1
+                    tc.verifyEqual(sort(LabScratchDb.column(db.getEntityTags("artifact", ...
+                        string(S.artifact_id(1))), "tag")), ["stage:raw"; "tag:pilot"], ...
+                        "the moved file's record has its tags");
+                    tc.verifyEqual(LabScratchDb.column(db.getVariables("artifact", ...
+                        string(S.artifact_id(1))), "value"), "250.5", "and its variable");
+                end
                 O = db.getArtifacts(ArtifactId=aid(k), ActiveOnly=true);
                 tc.verifyEqual(height(O), 1, "the old record stays active, as history");
                 tc.verifyEmpty(db.getArtifacts(ArtifactId=aid(k), PresentOnly=true), "its file is not there");

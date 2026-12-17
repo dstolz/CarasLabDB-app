@@ -126,8 +126,10 @@ schema.
   the original only after its copy is verified and recorded, and only if
   the original is unchanged. Records: a move is `recordArtifactMove` and a
   copy `recordArtifactCopy` (each one transaction: the row at the new place
-  copied as stored from the source's, the `ok` check, and the `moved`
-  disposition or the `lab.artifact_copy` record); a record whose size is not
+  copied as stored from the source's, the `ok` check, the `moved`
+  disposition or the `lab.artifact_copy` record, and the source's tags and
+  variables carried onto it, overwriting nothing there; what was not
+  carried is shown in the file's Status, not in the Command Window); a record whose size is not
   the file's, whose checksum is blake3, or that shares its file with another
   record is not taken; a file not in CarasLabDB gets no record, and its move
   is undone if CarasLabDB records those bytes at its place after all. A
