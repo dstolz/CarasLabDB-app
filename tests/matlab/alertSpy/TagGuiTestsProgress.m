@@ -1,16 +1,20 @@
 classdef TagGuiTestsProgress < handle
-    %TAGGUITESTSPROGRESS A progress dialog that tells a test each time the app asks about Stop.
+    %TAGGUITESTSPROGRESS A progress dialog that tells a test when it closed, and each time the app asks about Stop.
     %
-    %   Returned by the uiprogressdlg of this folder while a test has set the
-    %   groot appdata "TagGuiTests_progressHook". It passes the properties the
-    %   app uses on to the real dialog, and calls the hook, as hook(dialog),
-    %   before it answers CancelRequested.
+    %   Returned by the uiprogressdlg of this folder for every progress dialog
+    %   the app opens while TagGuiTests runs. It passes the properties the
+    %   app uses on to the real dialog. While a test has set the groot
+    %   appdata "TagGuiTests_progressHook" it calls that hook, as
+    %   hook(dialog), before it answers CancelRequested. CLOSEDAT is when the
+    %   app closed it (NaN while open): TagGuiTests.quiet lets the window
+    %   settle after a progress dialog closes before the next gesture.
     %
     %   See also UIPROGRESSDLG (in this folder), TAGGUITESTS.
 
     properties (SetAccess = private)
         Real        % the real progress dialog
-        Hook        % function handle, called as Hook(Real)
+        Hook        % function handle, called as Hook(Real); [] for none
+        ClosedAt = NaN   % posixtime when the app closed it; NaN while it is open
     end
 
     properties (Dependent)
@@ -29,7 +33,9 @@ classdef TagGuiTestsProgress < handle
         end
 
         function v = get.CancelRequested(obj)
-            obj.Hook(obj.Real);
+            if isa(obj.Hook, "function_handle")
+                obj.Hook(obj.Real);
+            end
             v = obj.Real.CancelRequested;
         end
 
@@ -77,6 +83,14 @@ classdef TagGuiTestsProgress < handle
             if isvalid(obj.Real)
                 close(obj.Real);
             end
+            if isnan(obj.ClosedAt)
+                obj.ClosedAt = posixtime(datetime("now"));
+            end
+        end
+
+        function tf = isOpen(obj)
+            %ISOPEN Whether the dialog is still on the screen (not closed, its window not gone).
+            tf = isnan(obj.ClosedAt) && ~isempty(obj.Real) && isvalid(obj.Real);
         end
 
         function delete(obj)

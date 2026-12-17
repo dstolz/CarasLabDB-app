@@ -41,7 +41,12 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
 %   "TagGuiTests_confirmHook" is called while a confirmation is "on the
 %   screen", before it is answered, and the folder's uiprogressdlg calls the
 %   one in "TagGuiTests_progressHook" each time the app asks whether Stop
-%   was pressed, which it does in the middle of reading a file.
+%   was pressed, which it does in the middle of reading a file. It also
+%   registers every progress dialog, and QUIET (which every gesture helper
+%   ends with) waits until none is open and ProgressSettle s have passed
+%   since the last one closed; a gesture that still does not complete says,
+%   in its error, how long ago that was and whether the control's callback
+%   had run (GESTUREFAILED).
 %
 %   The user's own CarasLabDBApp preferences are saved before the tests and
 %   restored afterwards; the tests start from the defaults.
@@ -56,6 +61,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
     properties (Constant)
         TimeLimit = 150     % seconds one test may run before its windows are closed
         GestureLimit = 20   % seconds the app may take to handle one gesture
+        ProgressSettle = 1  % seconds a window is left alone after a progress dialog closes
     end
 
     methods (TestClassSetup)
@@ -96,6 +102,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
             setappdata(groot, "TagGuiTests_confirmHook", []);
             setappdata(groot, "TagGuiTests_progressHook", []);
+            setappdata(groot, "TagGuiTests_progressDialogs", {});
             % A window that nothing answers (a modal dialog the test did not
             % expect) would otherwise block the whole run.
             watchdog = timer("StartDelay", TagGuiTests.TimeLimit, ...
@@ -2669,21 +2676,33 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         function typeIn(tc, comp, text)
             %TYPEIN tc.type, then wait until COMP holds TEXT and its callback has returned.
             mark = TagGuiTests.track(comp, "ValueChangedFcn");
-            tc.type(comp, text);
+            try
+                tc.type(comp, text);
+            catch ME
+                TagGuiTests.gestureFailed(ME, mark, "typing '" + string(text) + "'");
+            end
             TagGuiTests.await(mark, @() string(comp.Value) == string(text), "typing '" + string(text) + "'");
         end
 
         function tick(tc, cb)
             %TICK tc.press on a check box that is not ticked, then wait until its callback has returned.
             mark = TagGuiTests.track(cb, "ValueChangedFcn");
-            tc.press(cb);
+            try
+                tc.press(cb);
+            catch ME
+                TagGuiTests.gestureFailed(ME, mark, "ticking '" + string(cb.Text) + "'");
+            end
             TagGuiTests.await(mark, @() logical(cb.Value), "ticking '" + string(cb.Text) + "'");
         end
 
         function pressOn(tc, comp)
             %PRESSON tc.press on a button, then wait until its callback has returned.
             mark = TagGuiTests.track(comp, "ButtonPushedFcn");
-            tc.press(comp);
+            try
+                tc.press(comp);
+            catch ME
+                TagGuiTests.gestureFailed(ME, mark, "pressing '" + string(comp.Text) + "'");
+            end
             TagGuiTests.await(mark, [], "pressing '" + string(comp.Text) + "'");
         end
 
@@ -2691,13 +2710,21 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             %CHOOSEIN tc.choose on a drop-down or a table, then wait for the choice to arrive.
             if isa(comp, "matlab.ui.control.Table")
                 mark = TagGuiTests.track(comp, "CellSelectionCallback");
-                tc.choose(comp, item);
+                try
+                    tc.choose(comp, item);
+                catch ME
+                    TagGuiTests.gestureFailed(ME, mark, "selecting row " + item(1));
+                end
                 TagGuiTests.await(mark, @() ~isempty(comp.Selection) && comp.Selection(1) == item(1), ...
                     "selecting row " + item(1));
             else
                 want = TagGuiTests.itemValue(comp, item);
                 mark = TagGuiTests.track(comp, "ValueChangedFcn");
-                tc.choose(comp, item);
+                try
+                    tc.choose(comp, item);
+                catch ME
+                    TagGuiTests.gestureFailed(ME, mark, "choosing '" + string(item) + "'");
+                end
                 TagGuiTests.await(mark, @() string(comp.Value) == want, "choosing '" + string(item) + "'");
             end
         end
@@ -2876,6 +2903,12 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
 
         function quiet(fig)
             %QUIET Wait until FIG's controls have stopped changing (0.3 s unchanged; 5 s at most).
+            %   And until no progress dialog the app opened is still open and
+            %   the last one closed at least PROGRESSSETTLE s ago (5 s at most
+            %   more). A gesture sent while a window's view is being made ready
+            %   does not complete (GestureNotCompleted): seen on R2025a only in
+            %   the find-missing-files window, the one window with progress
+            %   dialogs, always after one had opened and closed in it.
             last = "";
             same = 0;
             t0 = tic;
@@ -2890,6 +2923,55 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                     last = now;
                 end
             end
+            t1 = tic;
+            while toc(t1) < 5
+                [nOpen, since] = TagGuiTests.progressState();
+                if nOpen == 0 && since >= TagGuiTests.ProgressSettle
+                    break
+                end
+                drawnow;
+                pause(0.05);
+            end
+        end
+
+        function [nOpen, since] = progressState()
+            %PROGRESSSTATE How many progress dialogs the app has open, and seconds since the last one closed (Inf: none).
+            shown = getappdata(groot, "TagGuiTests_progressDialogs");
+            nOpen = 0;
+            lastClosed = -Inf;
+            for k = 1:numel(shown)
+                d = shown{k};
+                if ~isvalid(d)
+                    continue
+                end
+                if d.isOpen()
+                    nOpen = nOpen + 1;
+                elseif ~isnan(d.ClosedAt)
+                    lastClosed = max(lastClosed, d.ClosedAt);
+                end
+            end
+            since = posixtime(datetime("now")) - lastClosed;
+        end
+
+        function gestureFailed(ME, mark, what)
+            %GESTUREFAILED Rethrow a gesture's error; for GestureNotCompleted, say what the window was doing.
+            %   The error keeps its identifier and adds how many progress
+            %   dialogs were open, how long ago the last one closed, and
+            %   whether the control's callback had been called and had
+            %   returned: the evidence for the next failure. The control's own
+            %   callback is put back first (see TRACK).
+            TagGuiTests.untrack(mark);
+            if string(ME.identifier) ~= "MATLAB:uiautomation:Driver:GestureNotCompleted"
+                rethrow(ME);
+            end
+            [nOpen, since] = TagGuiTests.progressState();
+            more = MException(ME.identifier, "%s", string(ME.message) + newline + ...
+                "While " + what + ": progress dialogs open " + nOpen + ...
+                ", seconds since the last one closed " + sprintf("%.2f", since) + ...
+                ", the control's callback called " + isKey(mark, "called") + ...
+                ", returned " + isKey(mark, "returned") + ".");
+            more = addCause(more, ME);
+            throw(more);
         end
 
         function s = fingerprint(fig)
