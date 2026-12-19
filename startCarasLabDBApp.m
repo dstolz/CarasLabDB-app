@@ -13,6 +13,12 @@ function varargout = startCarasLabDBApp(db, options)
 %   The app is a person's tool. It records nothing through an outbox and
 %   registers no tool with labclient.Sync.
 %
+%   The MATLAB AI Agent SDK, the submodule external/matlab-ai-agent-sdk, is
+%   put on the path too when it is there (its root, which holds +aisdk;
+%   never genpath). Only the chat window (CarasLabDBApp/showChatWindow)
+%   uses it, and without it everything else works; the window then says
+%   what to run.
+%
 %   Open=false only sets the path (the tests use it).
 %
 %   When the submodule is not there, the message says what to run:
@@ -41,6 +47,14 @@ addpath(folder);                                % never genpath
 [ok, why] = useLabClient(needed);
 if ~ok
     error("CarasLabDBApp:clientUnusable", "%s", why);
+end
+
+% Optional: the chat window's SDK. The pinned submodule's copy is put in
+% front of any other copy (an Add-On Explorer install, say), so the app
+% runs against the version it was written for.
+sdk = fullfile(root, "external", "matlab-ai-agent-sdk");
+if isfolder(fullfile(sdk, "+aisdk"))
+    addpath(sdk);                               % never genpath
 end
 
 app = [];

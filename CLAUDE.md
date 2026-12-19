@@ -18,10 +18,16 @@ Layout:
   app; with the submodule missing it says to run `git submodule update --init`.
   `startCarasLabDBApp(Open=false)` only sets the path (the tests use it).
 - `@CarasLabDBApp/`: the app, a class folder.
+- `CarasLabDBChatTool.m`: the chat's tool class (a subclass of the SDK's
+  `aisdk.tool.MCPTool`; below).
 - `external/CarasLabDB-client/`: the client, a git submodule (`@CarasLabDB`,
   `+labclient`, the Python and R packages, the shared test fixtures).
+- `external/matlab-ai-agent-sdk/`: the MATLAB AI Agent SDK (MathWorks, a
+  Research Preview), a git submodule pinned to one commit, used only by the
+  chat. `startCarasLabDBApp` puts its root on the path when it is there
+  (never `genpath`); without it everything but the chat works.
 - `tests/`: `tests/matlab` (`TagGuiTests`, `FileRecoveryTests`, `FileTransferTests`,
-  `alertSpy/`),
+  `ChatTests`, `alertSpy/`),
   `run_matlab_tests.m`, `Run-MatlabTests.ps1`, `setup_test_paths.m`,
   `check_matlab_syntax.py`.
 - `examples/carasLabDBApp_demo.m`.
@@ -50,6 +56,19 @@ Layout:
   (`labclient.Settings`, `labclient.Roots`) only to find a mounted file.
 - Tests are run on Windows 11; no other platform is added unasked (CI runs the
   Linux MATLAB job and the Octave syntax check only).
+- The SDK is used only as the submodule `external/matlab-ai-agent-sdk`. Never
+  edit inside it; its pin moves by a commit of its own here, after
+  `ChatTests` pass with the new commit (its APIs may change between commits).
+  The chat subclasses `aisdk.tool.MCPTool` and relies on `aisdk.AIAgent`
+  handing a string tool result to the model as it is; a new SDK commit is
+  checked against both (`ChatTests` does).
+- The chat starts the server's MCP server (`caraslabdb-mcp`) as a program, by
+  the command its user sets; it never looks for a checkout of the server. It
+  relies on that server's `--require-read-only-role` and `--conninfo`, on
+  every tool carrying `readOnlyHint`, and on the result's text content being
+  the exact JSON of the rows (the server's `design_docs/mcp-server.md` §5, *A
+  desktop agent on a workstation*). The chat does not use the app's own
+  connection or the client.
 - The server's documents named in the rules below (`design_docs/forms.md` and
   the like) are in the `CarasLabDB` repository.
 
@@ -145,6 +164,48 @@ schema.
   reports bytes read per chunk, and a file not read whole to the size it had
   when the read began is `CarasLabDB:fileReadIncomplete`. Ctrl+? lists the shortcuts. Its settings persist
   through `getpref`/`setpref` (`loadPrefs`/`savePrefs`).
+- **Ask the database** (Ctrl+Shift+A, toolbar "Ask…", `showChatWindow`, window
+  not modal, closed with the app): a language model answers questions with the
+  read-only tools of the server's MCP server, through the MATLAB AI Agent SDK
+  (an OpenAI-compatible API or Ollama). Rules a change must keep:
+  - **It cannot write.** The server is started with
+    `--require-read-only-role --conninfo <the read-only login>`
+    (`CarasLabDBApp.chatServerCommand`); the connection is refused with a
+    password in it or without a login (`chatConnectionProblem`); the chat
+    starts only when every listed tool has `readOnlyHint: true`
+    (`chatReadOnlyProblem`) and a first call (the first tool that needs no
+    argument, `limit` 1) is answered. Tools are called without asking
+    (`ApprovalRequest` never) because of those checks. The model gets no
+    SQL, and the app's connection is not used.
+  - **The model is given the server's text, never a re-encoding.** Every
+    tool is a `CarasLabDBChatTool`, whose result is the text content of the
+    server's answer (`chatResultText`), passed to `aisdk.AIAgent` as a
+    string. The SDK's own `MCPTool` result is the answer as `jsondecode`
+    gave it, which `AIAgent` encodes again: keys renamed (`probe depth` to
+    `probeDepth`), one-element lists unwrapped, integers above 2^53 rounded;
+    `structuredContent` is never used. A result the server marks as an
+    error, or one with content that is not text, is thrown, never passed on
+    as a result.
+  - **Every call is shown as it was made.** The list beside the
+    conversation has each call's number, tool, rows and whether it was
+    `TRUNCATED`; a selected call shows the arguments as `MCPClient.callTool`
+    encodes them and the result as the server returned it; the conversation
+    marks where each call was made; Export (Ctrl+E) gives `chatResults` and
+    `chatConversation`. Only `row_count` and `truncated` are read from a
+    result (for that list); values are always shown as the server's text.
+  - **A stopped or failed question is taken out** of the agent's messages
+    (they are put back as they were before it) and marked in the window. So
+    is one stopped after the model's last text. Stop (Esc) acts when the
+    model next sends text or before the next tool call. Reaching
+    `MaxIterations` is said in the answer.
+  - The API key is in the MATLAB vault (`setSecret` / `getSecret`, name
+    "CarasLabDBApp chat API key"), never in prefs; the settings
+    (`obj.Prefs.Chat`: Api, Model, BaseURL, ServerCommand, Connection,
+    TimeOut, MaxIterations, Geometry) choose no model; the status line says
+    where questions and results are sent.
+  - The instructions are `chatSystemPrompt`: only from the results, every
+    value as returned, a truncated result said to be one and never counted
+    as a total, computations shown, tools named.
 
 ## MATLAB coding conventions (enforced, not optional)
 
@@ -176,7 +237,9 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   its own preferences folder, a log, a timeout, and exit 3 with an `ACTION
   NEEDED` block if a dialog waits for a person. `TagGuiTests` (the app's browse
   filters, tag editor, variables editor, scan-directories and project dialogs,
-  driven with `matlab.uitest`), `FileRecoveryTests` and `FileTransferTests` live here; `LabScratchDb`,
+  driven with `matlab.uitest`), `FileRecoveryTests`, `FileTransferTests` and `ChatTests` (the
+  chat's rules, with the SDK's request seam in place of a model: no database, network or
+  display) live here; `LabScratchDb`,
   `RecordingConnection` and the other shared fixtures come from
   `external/CarasLabDB-client/tests/matlab` (`setup_test_paths`). The database
   tests are opt-in through `CARASLABDB_MTEST_ADMIN` (see `LabScratchDb`; the

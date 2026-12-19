@@ -1,5 +1,5 @@
 # The app's checks: its MATLAB files parsed with Octave (`matlab-syntax`) and
-# its MATLAB tests (tests/matlab: TagGuiTests, FileRecoveryTests, FileTransferTests) in MATLAB on
+# its MATLAB tests (tests/matlab: TagGuiTests, FileRecoveryTests, FileTransferTests, ChatTests) in MATLAB on
 # Linux, under Xvfb, against a PostgreSQL service (`matlab`). The client is the
 # submodule external/CarasLabDB-client, so every job checks it out. The
 # database tests need schema.sql and grants.sql of the server: dstolz/CarasLabDB
