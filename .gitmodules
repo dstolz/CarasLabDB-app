@@ -1,3 +1,6 @@
 [submodule "external/CarasLabDB-client"]
 	path = external/CarasLabDB-client
 	url = https://github.com/dstolz/CarasLabDB-client.git
+[submodule "external/matlab-ai-agent-sdk"]
+	path = external/matlab-ai-agent-sdk
+	url = https://github.com/matlab/matlab-ai-agent-sdk.git

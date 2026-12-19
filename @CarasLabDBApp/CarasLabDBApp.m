@@ -21,7 +21,9 @@ classdef CarasLabDBApp < handle
 %   list the NAS directories that
 %   are searched for new files, and how often (Ctrl+Shift+D; editable by the
 %   schema owner or a login granted it); export any filtered table to the base
-%   workspace; and run vetted read-only custom SQL with history recall.
+%   workspace; run vetted read-only custom SQL with history recall; and ask
+%   the database questions in plain language in a chat that only reads, with
+%   every tool call and its result listed beside it (Ask…, Ctrl+Shift+A).
 %   Window geometry, connection (minus password), the active view toggle,
 %   and SQL history persist between sessions.
 %
@@ -84,6 +86,7 @@ classdef CarasLabDBApp < handle
         showHusbandryEntry(obj)
         showIntegrityReport(obj)
         showScanDirectoriesDialog(obj)
+        showChatWindow(obj)
         runCustomSQL(obj)
     end
 
@@ -112,6 +115,12 @@ classdef CarasLabDBApp < handle
         s = formatValue(v)
         tf = confirmChanges(fig, what, changes, note)
         s = describeRow(db, kind, entityId)
+        [text, isError] = chatResultText(result)
+        problem = chatReadOnlyProblem(tools)
+        problem = chatSettingsProblem(s)
+        problem = chatConnectionProblem(conninfo)
+        cmd = chatServerCommand(s)
+        prompt = chatSystemPrompt()
     end
 
     % ==================================================================
@@ -155,10 +164,12 @@ classdef CarasLabDBApp < handle
                 delete(obj.Fig);
             end
             try
-                % The integrity report is the one window that is not modal,
-                % so it can outlive the main window; it would then hold a
-                % closed connection.
+                % The integrity report and the chat are the windows that are
+                % not modal, so they can outlive the main window: the report
+                % would then hold a closed connection, and the chat the
+                % process of its database tools (closed with its window).
                 delete(findall(groot, "Type", "figure", "Tag", "CarasLabDBApp:integrity"));
+                delete(findall(groot, "Type", "figure", "Tag", "CarasLabDBApp:chat"));
             catch
             end
             obj.pClearBadges();
@@ -349,6 +360,7 @@ classdef CarasLabDBApp < handle
             %   Ctrl+Shift+D Scan directories (tested before Ctrl+D) ·
             %   Ctrl+H Daily husbandry · Ctrl+I Integrity report ·
             %   Ctrl+M Copy or move files · Ctrl+Shift+C Copies of the selected artifact ·
+            %   Ctrl+Shift+A Ask the database (read-only chat) ·
             %   Enter Apply filters (browse tabs) ·
             %   Ctrl+Enter Run (Custom SQL tab) · Escape Clear filters ·
             %   Ctrl+? Shortcut list. Keep CarasLabDBApp.showShortcutHelp
@@ -386,6 +398,8 @@ classdef CarasLabDBApp < handle
                 obj.onArtifactCopies();
             elseif key == "d" && ctrl && shift
                 obj.onScanDirectories();
+            elseif key == "a" && ctrl && shift
+                obj.onChat();
             elseif key == "e" && ctrl
                 obj.onExport();
             elseif key == "d" && ctrl
@@ -554,6 +568,15 @@ classdef CarasLabDBApp < handle
         function onScanDirectories(obj, ~, ~)
             %ONSCANDIRECTORIES The directories searched for new files (Ctrl+Shift+D).
             obj.showScanDirectoriesDialog();
+        end
+
+        function onChat(obj, ~, ~)
+            %ONCHAT Ask the database questions in plain language; read-only (Ctrl+Shift+A).
+            try
+                obj.showChatWindow();
+            catch chatErr
+                uialert(obj.Fig, string(chatErr.message), "Ask the database");
+            end
         end
 
         function [d, id] = pRequireSelection(obj, alertTitle, noTabMessage)
