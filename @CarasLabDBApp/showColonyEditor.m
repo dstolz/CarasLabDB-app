@@ -1,0 +1,482 @@
+function showColonyEditor(obj, kind, mode, key)
+%SHOWCOLONYEDITOR Add or change a record of the breeding colony or the IACUC protocols.
+%
+%   showColonyEditor(obj, "pair",     "add"|"edit", pairCode)
+%   showColonyEditor(obj, "litter",   "add"|"edit", litterId)
+%   showColonyEditor(obj, "protocol", "add"|"edit", code)
+%   showColonyEditor(obj, "limit",    "edit", protocolCode)   % approved numbers
+%   showColonyEditor(obj, "assign",   "add", subjectId)       % "" to type one
+%   showColonyEditor(obj, "withdraw", "edit", assignmentId)
+%
+%   Breeder pairs, litters and protocols are mutable records of the lab
+%   (database-design.md §3.11), so an edit is an in-place change through
+%   CarasLabDB.updateBreederPair / updateLitter / updateProtocol, recorded by
+%   the database in lab.row_history; adding is addBreederPair / addLitter /
+%   addProtocol. As in the subject editor, an edit writes only the fields
+%   the user changed, a field emptied is cleared (Clear=), and nothing is
+%   written until the confirmation listing each change (old and new value)
+%   is accepted. The key (pair code, litter id, protocol code) is set only
+%   when adding: a litter with births and a protocol with animals keep
+%   theirs.
+%
+%   "limit" sets how many animals of a species a protocol is approved for
+%   (setProtocolSpeciesLimit): the number is never removed (a species no
+%   longer allowed is set to 0), and a change of an existing number is
+%   confirmed with its old and new value.
+%
+%   Which protocol an animal is on is an append-only log: "assign" puts a
+%   subject on a protocol (assignProtocol; moving it is a new assignment,
+%   and the earlier one stays in its history), with the date the record
+%   gives or none ("not recorded", never made up); "withdraw" withdraws an
+%   assignment entered in error, with its reason
+%   (withdrawProtocolAssignment). The database refuses the protocol a
+%   subject is on now and a date earlier than its current assignment's; its
+%   refusal is shown on the form, which keeps what was typed.
+%
+%   Whether a protocol has expired is the database's answer
+%   (lab.fn_protocol_expired), shown as getProtocols gives it.
+%
+%   See also CARASLABDBAPP/PFORMDIALOG, CARASLABDBAPP/FIELDCHANGE,
+%   CARASLABDBAPP/CONFIRMCHANGES, CARASLABDB/ADDBREEDERPAIR,
+%   CARASLABDB/UPDATELITTER, CARASLABDB/SETPROTOCOLSPECIESLIMIT,
+%   CARASLABDB/ASSIGNPROTOCOL, CARASLABDB/WITHDRAWPROTOCOLASSIGNMENT.
+
+    arguments
+        obj (1,1) CarasLabDBApp
+        kind (1,1) string {mustBeMember(kind, ["pair", "litter", "protocol", "limit", "assign", "withdraw"])}
+        mode (1,1) string {mustBeMember(mode, ["add", "edit"])}
+        key (1,1) string = ""
+    end
+
+    switch kind
+        case {"pair", "litter", "protocol"}
+            local_record(obj, kind, mode == "edit", key);
+        case "limit"
+            local_limit(obj, key);
+        case "assign"
+            local_assign(obj, key);
+        case "withdraw"
+            local_withdraw(obj, key);
+    end
+end
+
+% =============================================================================
+function local_record(obj, kind, isEdit, key)
+    %LOCAL_RECORD Add or edit a pair, a litter or a protocol.
+    db = obj.Db;
+    personIds = strings(1, 0);      % the people a litter can be claimed by
+    personNames = strings(1, 0);
+    switch kind
+        case "pair"
+            what = "breeder pair";
+            keyArg = "PairCode"; keyCol = "pair_code"; keyLabel = "Pair code";
+            fields = [ ...
+                local_spec("DamSubjectId", "dam_subject_id", "Dam (subject id)", "text"), ...
+                local_spec("SireSubjectId", "sire_subject_id", "Sire (subject id)", "text"), ...
+                local_spec("ArrivedOn", "arrived_on", "Set up on", "datetime"), ...
+                local_spec("RetiredOn", "retired_on", "Retired on", "datetime"), ...
+                local_spec("Notes", "notes", "Notes", "textarea")];
+            readFcn = @() db.getBreederPairs(PairCode=key);
+        case "litter"
+            what = "litter";
+            keyArg = "LitterId"; keyCol = "litter_id"; keyLabel = "Litter id";
+            pairs = strings(1, 0);
+            try
+                P = db.getBreederPairs();
+                pairs = reshape(string(P.pair_code), 1, []);
+            catch
+            end
+            [personIds, personNames] = local_people(db);
+            fields = [ ...
+                local_spec("PairCode", "pair_code", "Pair", "enum", pairs), ...
+                local_spec("LitterNumber", "litter_number", "Litter number of the pair", "number"), ...
+                local_spec("BornOn", "born_on", "Born on", "datetime"), ...
+                local_spec("NPups", "n_pups", "Pups (as the record counts)", "number"), ...
+                local_spec("ScheduledWeanOn", "scheduled_wean_on", "Wean planned on", "datetime"), ...
+                local_spec("ClaimedBy", "claimed_by", "Claimed by", "enum", personNames), ...
+                local_spec("Notes", "notes", "Notes", "textarea")];
+            readFcn = @() db.getLitters(LitterId=key);
+        otherwise
+            what = "protocol";
+            keyArg = "Code"; keyCol = "code"; keyLabel = "Protocol code";
+            fields = [ ...
+                local_spec("Title", "title", "Title", "text"), ...
+                local_spec("Description", "description", "Description", "textarea"), ...
+                local_spec("ApprovedOn", "approved_on", "Approved on", "datetime"), ...
+                local_spec("ExpiresOn", "expires_on", "Expires on (last day in force)", "datetime")];
+            readFcn = @() db.getProtocols(Code=key);
+    end
+    keySpec = local_spec(keyArg, keyCol, keyLabel, "text");
+    fields = [keySpec, fields];
+
+    headerText = "";
+    if isEdit
+        try
+            row = readFcn();
+        catch ME
+            uialert(obj.Fig, string(ME.message), "Load " + what + " failed");
+            return
+        end
+        if height(row) == 0
+            uialert(obj.Fig, "There is no " + what + " " + key + ".", "Edit " + what);
+            return
+        end
+        vars = string(row.Properties.VariableNames);
+        for i = 1:numel(fields)
+            if ismember(fields(i).Col, vars)
+                v = local_scalar(row.(char(fields(i).Col)));
+                if fields(i).Col == "claimed_by"
+                    v = local_lookup(v, personIds, personNames);
+                end
+                fields(i).Value = v;
+            end
+        end
+        fields(1).Editable = false;         % the key: shown for context only
+        titleText = "Edit " + what + " " + key;
+        headerText = what + " " + key;
+    else
+        fields(1).Placeholder = "as the colony writes it";
+        titleText = "Add " + what;
+    end
+
+    saved = "";
+    savedKey = key;
+    res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
+    if ~res.OK, return; end
+    if saved == ""
+        obj.pStatus("No changes to save for " + what + " " + savedKey + ".");
+        return
+    end
+    obj.pStatus(upper(extractBefore(what, 2)) + extractAfter(what, 1) + " " + savedKey + " " + saved + ".");
+    obj.refreshActiveTab();
+
+    function accepted = accept(values, formFig)
+        accepted = false;
+        args = {};
+        clearCols = strings(1, 0);
+        changes = struct("Label", {}, "Old", {}, "New", {});
+        for k = 2:numel(fields)
+            f = fields(k);
+            raw = values.(char(f.Key));
+            [action, v] = CarasLabDBApp.fieldChange(f, raw, isEdit, DateOnly=(f.Type == "datetime"));
+            if action == "set"
+                if f.Col == "claimed_by"
+                    v = local_lookup(v, personNames, personIds);
+                end
+                args(end+1:end+2) = {f.Arg, v}; %#ok<AGROW>
+                newText = CarasLabDBApp.formatValue(raw);
+            elseif action == "clear"
+                clearCols(end+1) = f.Col; %#ok<AGROW>
+                newText = "(cleared)";
+            else
+                continue
+            end
+            changes(end+1) = struct("Label", f.Label, ...
+                "Old", CarasLabDBApp.formatValue(f.Value), "New", newText); %#ok<AGROW>
+        end
+        try
+            if isEdit
+                if isempty(args) && isempty(clearCols)
+                    accepted = true;        % untouched: close, write nothing
+                    return
+                end
+                if ~CarasLabDBApp.confirmChanges(formFig, titleText + ".", changes, ...
+                        "The earlier record is kept in the database's history (lab.row_history).")
+                    return
+                end
+                switch kind
+                    case "pair",   db.updateBreederPair(key, args{:}, Clear=clearCols);
+                    case "litter", db.updateLitter(key, args{:}, Clear=clearCols);
+                    otherwise,     db.updateProtocol(key, args{:}, Clear=clearCols);
+                end
+                saved = "updated";
+            else
+                newKey = string(values.(char(keyArg)));
+                if strlength(strtrim(newKey)) == 0
+                    uialert(formFig, keyLabel + " is required.", titleText);
+                    return
+                end
+                switch kind
+                    case "pair",   savedKey = db.addBreederPair(PairCode=newKey, args{:});
+                    case "litter", savedKey = db.addLitter(LitterId=newKey, args{:});
+                    otherwise,     savedKey = db.addProtocol(Code=newKey, args{:});
+                end
+                saved = "added";
+            end
+        catch err
+            uialert(formFig, string(err.message), "Save " + what + " failed");
+            return
+        end
+        accepted = true;
+    end
+end
+
+% =============================================================================
+function local_limit(obj, code)
+    %LOCAL_LIMIT Set the approved number of a species on protocol CODE.
+    db = obj.Db;
+    try
+        U = db.getProtocolUsage(ProtocolCode=code);
+        S = db.getSpecies();
+    catch ME
+        uialert(obj.Fig, string(ME.message), "Approved numbers");
+        return
+    end
+    spCodes = reshape(string(S.code), 1, []);
+    spChoices = reshape(string(S.common_name) + " (" + spCodes + ")", 1, []);
+    cur = strings(1, 0);
+    for i = 1:height(U)
+        n = local_scalar(U.approved_n(i));
+        if isnumeric(n) && ~isnan(n)
+            cur(end+1) = local_lookup(local_scalar(U.species_code(i)), spCodes, spChoices) + ": " + ...
+                string(n); %#ok<AGROW>
+        end
+    end
+    if isempty(cur)
+        header = "Protocol " + code + ". No approved number is recorded yet.";
+    else
+        header = "Protocol " + code + ". Now: " + strjoin(cur, "; ") + ".";
+    end
+
+    fields = [ ...
+        local_spec("Species", "species_code", "Species", "enum", spChoices), ...
+        local_spec("ApprovedN", "approved_n", "Approved number", "number"), ...
+        local_spec("Note", "note", "Note (empty: kept as it is)", "text"), ...
+        local_spec("RemoveNote", "", "Remove the note", "bool")];
+    fields(4).Value = false;
+    if ~isempty(spChoices), fields(1).Value = spChoices(1); end
+
+    done = "";
+    res = CarasLabDBApp.pFormDialog("Approved numbers of " + code, fields, header, @accept);
+    if res.OK && strlength(done) > 0
+        obj.pStatus(done);
+        obj.refreshActiveTab();
+    end
+
+    function accepted = accept(values, formFig)
+        accepted = false;
+        sp = local_lookup(string(values.Species), spChoices, spCodes);
+        n = double(values.ApprovedN);
+        if strlength(sp) == 0 || ismissing(sp)
+            uialert(formFig, "Choose the species.", "Approved numbers"); return
+        end
+        if isnan(n) || n < 0 || n ~= floor(n)
+            uialert(formFig, "The approved number is a whole number, 0 or more.", "Approved numbers"); return
+        end
+        note = strtrim(string(values.Note));
+        if strlength(note) > 0 && values.RemoveNote
+            uialert(formFig, "Give a note or remove it, not both.", "Approved numbers"); return
+        end
+        old = NaN;
+        idx = find(string(U.species_code) == sp, 1);
+        if ~isempty(idx), old = double(local_scalar(U.approved_n(idx))); end
+        if ~isnan(old)
+            ch = struct("Label", "Approved number of " + sp, "Old", string(old), "New", string(n));
+            if ~CarasLabDBApp.confirmChanges(formFig, "Protocol " + code + ".", ch, ...
+                    "The earlier number is kept in the database's history (lab.row_history).")
+                return
+            end
+        end
+        opts = {};
+        if strlength(note) > 0, opts = {"Note", note}; end
+        if values.RemoveNote, opts = {"Clear", "note"}; end
+        try
+            db.setProtocolSpeciesLimit(code, sp, n, opts{:});
+        catch err
+            uialert(formFig, string(err.message), "Approved numbers"); return
+        end
+        done = "Approved number of " + sp + " on " + code + ": " + string(n) + ".";
+        accepted = true;
+    end
+end
+
+% =============================================================================
+function local_assign(obj, subjectId)
+    %LOCAL_ASSIGN Put a subject on a protocol (a new row of the log).
+    db = obj.Db;
+    try
+        P = db.getProtocols();
+    catch ME
+        uialert(obj.Fig, string(ME.message), "Assign a protocol");
+        return
+    end
+    codes = reshape(string(P.code), 1, []);
+    labels = codes;
+    for i = 1:numel(codes)
+        t = local_scalar(P.title(i));
+        if isstring(t) && ~ismissing(t) && strlength(t) > 0, labels(i) = labels(i) + " — " + t; end
+        e = local_scalar(P.is_expired(i));
+        if (islogical(e) || isnumeric(e)) && ~isempty(e) && ~(isnumeric(e) && isnan(e)) && logical(e)
+            labels(i) = labels(i) + " (expired)";
+        end
+    end
+    header = "";
+    if strlength(subjectId) > 0
+        try
+            C = db.getProtocolAssignments(SubjectId=subjectId);
+            if height(C) > 0
+                on = local_scalar(C.assigned_on(1));
+                onText = "a date not recorded";
+                if isdatetime(on) && ~isnat(on), onText = string(on, "yyyy-MM-dd"); end
+                header = subjectId + " is on " + string(C.protocol_code(1)) + " now (since " + onText + ").";
+            else
+                header = subjectId + " is on no protocol now.";
+            end
+        catch
+        end
+    end
+    fields = [ ...
+        local_spec("SubjectId", "subject_id", "Subject", "text"), ...
+        local_spec("Protocol", "protocol_code", "Protocol", "enum", labels), ...
+        local_spec("AssignedOn", "assigned_on", "Assigned on (empty: not recorded)", "datetime"), ...
+        local_spec("Note", "note", "Note", "text")];
+    if strlength(subjectId) > 0
+        fields(1).Value = subjectId;
+        fields(1).Editable = false;
+    end
+    inForce = find(~endsWith(labels, " (expired)"), 1);
+    if ~isempty(inForce), fields(2).Value = labels(inForce); end
+
+    done = "";
+    res = CarasLabDBApp.pFormDialog("Assign a protocol", fields, header, @accept);
+    if res.OK && strlength(done) > 0
+        obj.pStatus(done);
+        obj.refreshActiveTab();
+    end
+
+    function accepted = accept(values, formFig)
+        accepted = false;
+        sid = strtrim(string(values.SubjectId));
+        if strlength(subjectId) > 0, sid = subjectId; end
+        code = local_lookup(string(values.Protocol), labels, codes);
+        if strlength(sid) == 0 || strlength(code) == 0
+            uialert(formFig, "Give the subject and the protocol.", "Assign a protocol"); return
+        end
+        opts = {};
+        if isdatetime(values.AssignedOn) && ~isnat(values.AssignedOn)
+            opts = [opts, {"AssignedOn", values.AssignedOn}];
+        end
+        if strlength(strtrim(string(values.Note))) > 0
+            opts = [opts, {"Note", string(values.Note)}];
+        end
+        try
+            id = db.assignProtocol(sid, code, opts{:});
+        catch err
+            uialert(formFig, string(err.message), "Assign a protocol"); return
+        end
+        done = sid + " is on " + code + " now (assignment " + string(id) + ").";
+        accepted = true;
+    end
+end
+
+% =============================================================================
+function local_withdraw(obj, assignmentId)
+    %LOCAL_WITHDRAW Withdraw an assignment entered in error, with the reason.
+    db = obj.Db;
+    id = str2double(assignmentId);
+    if isnan(id)
+        uialert(obj.Fig, "Select an assignment first.", "Withdraw an assignment");
+        return
+    end
+    try
+        H = db.runQuery("SELECT subject_id, protocol_code, is_withdrawn, is_current FROM " + ...
+            obj.pQualify("protocol_assignment_history") + " WHERE assignment_id = " + ...
+            CarasLabDB.sqlLiteral(id) + ";");
+    catch ME
+        uialert(obj.Fig, string(ME.message), "Withdraw an assignment");
+        return
+    end
+    if height(H) == 0
+        uialert(obj.Fig, "There is no assignment " + assignmentId + ".", "Withdraw an assignment");
+        return
+    end
+    if logical(local_scalar(H.is_withdrawn))
+        uialert(obj.Fig, "Assignment " + assignmentId + " is withdrawn already.", ...
+            "Withdraw an assignment", "Icon", "info");
+        return
+    end
+    sid = string(local_scalar(H.subject_id));
+    code = string(local_scalar(H.protocol_code));
+    header = "Assignment " + assignmentId + ": " + sid + " on " + code + ".";
+    fields = local_spec("Reason", "", "Why it was entered in error", "textarea");
+
+    done = false;
+    res = CarasLabDBApp.pFormDialog("Withdraw an assignment", fields, header, @accept);
+    if res.OK && done
+        obj.pStatus("Assignment " + assignmentId + " (" + sid + " on " + code + ") withdrawn.");
+        obj.refreshActiveTab();
+    end
+
+    function accepted = accept(values, formFig)
+        accepted = false;
+        reason = strtrim(string(values.Reason));
+        if strlength(reason) == 0
+            uialert(formFig, "Say why the assignment was entered in error.", "Withdraw an assignment");
+            return
+        end
+        answer = uiconfirm(formFig, "Withdraw only an assignment entered in error (a wrong " + ...
+            "animal or protocol, one made twice). It stays in the log, marked withdrawn with " + ...
+            "this reason; if it is the subject's current one, the one before it is current " + ...
+            "again. A withdrawal is permanent. To move the animal to another protocol, " + ...
+            "assign that protocol instead.", "Withdraw assignment " + assignmentId, ...
+            "Options", {'Withdraw', 'Go back'}, "DefaultOption", 2, "CancelOption", 2, ...
+            "Icon", "warning");
+        if ~strcmp(answer, 'Withdraw'), return; end
+        try
+            db.withdrawProtocolAssignment(id, reason);
+        catch err
+            uialert(formFig, string(err.message), "Withdraw an assignment"); return
+        end
+        done = true;
+        accepted = true;
+    end
+end
+
+% =============================================================================
+function [ids, names] = local_people(db)
+    %LOCAL_PEOPLE The people a litter can be claimed by: id and name.
+    ids = strings(1, 0);
+    names = strings(1, 0);
+    try
+        P = db.getPersons();
+        ids = reshape(string(P.person_id), 1, []);
+        names = reshape(string(P.full_name), 1, []);
+        % two people of one name are told apart by their id
+        [~, ~, k] = unique(names);
+        dup = accumarray(k(:), 1) > 1;
+        names(dup(k)) = names(dup(k)) + " (" + ids(dup(k)) + ")";
+    catch
+    end
+end
+
+function s = local_spec(arg, col, label, type, choices)
+    arguments
+        arg
+        col
+        label
+        type
+        choices string = strings(1, 0)
+    end
+    s = struct("Key", string(arg), "Arg", string(arg), "Col", string(col), ...
+        "Label", string(label), "Type", string(type), ...
+        "Choices", choices, "Value", string(missing), "Editable", true, ...
+        "Placeholder", "", "ChoiceIcons", strings(1, 0));
+end
+
+function out = local_lookup(key, keys, values)
+    %LOCAL_LOOKUP Translate between a dropdown's label and the key it stands for.
+    idx = find(keys == string(key), 1);
+    if isempty(idx)
+        out = string(key);
+    else
+        out = values(idx);
+    end
+end
+
+function v = local_scalar(colvals)
+    if isempty(colvals), v = string(missing); return; end
+    if iscell(colvals), v = colvals{1}; else, v = colvals(1); end
+    if ischar(v)
+        if isempty(v), v = string(missing); else, v = string(v); end
+    end
+end

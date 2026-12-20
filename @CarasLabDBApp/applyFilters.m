@@ -55,8 +55,16 @@ function applyFilters(obj)
 
     % A tag filter with an unknown namespace or tag is refused, not run; one
     % that merely does not apply to this tab's rows is explained (TAGHINT).
-    [problem, tagHint] = local_tagFilterProblem(obj.Db, ...
-        obj.pQualify("fn_tag_filter_problems"), d.Entity, tagText);
+    % The colony tabs' rows carry no tags: the filter is not applied there.
+    taggable = ismember(d.Entity, ["project", "subject", "session", "event", "artifact"]);
+    problem = "";
+    tagHint = "";
+    if taggable
+        [problem, tagHint] = local_tagFilterProblem(obj.Db, ...
+            obj.pQualify("fn_tag_filter_problems"), d.Entity, tagText);
+    elseif strlength(strtrim(tagText)) > 0
+        tagHint = "not applied: the rows of this tab carry no tags";
+    end
     if strlength(problem) > 0
         obj.pStatus("Filter error: " + replace(problem, newline, " "));
         uialert(obj.Fig, problem, "Invalid filter");
@@ -71,7 +79,13 @@ function applyFilters(obj)
     if ~startsWith(orderBy, pk)
         orderBy = orderBy + ", " + pk;
     end
-    sql = "SELECT * FROM " + obj.pQualify(tableName) + where + ...
+    % A tab may read from an internal FROM item (the protocols, with the
+    % database's lab.fn_protocol_expired), never from text a user typed.
+    fromItem = obj.pQualify(tableName);
+    if strlength(d.Source) > 0
+        fromItem = d.Source;
+    end
+    sql = "SELECT * FROM " + fromItem + where + ...
         " ORDER BY " + orderBy + " LIMIT " + string(obj.RowLimit + 1) + ";";
 
     tbl = obj.UI.Tables.(d.Key);

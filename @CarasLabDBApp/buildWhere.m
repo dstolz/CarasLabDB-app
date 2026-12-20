@@ -50,15 +50,18 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
 
     clauses = strings(1, 0);
 
-    % Quick subject search (applies to any tab that has a subject_id column).
+    % Quick subject search: any of the tab's subject columns (subject_id; a
+    % breeder pair's dam or sire). A tab without one ignores it.
     qt = strtrim(quickText);
-    if strlength(qt) > 0 && tabDef.HasSubject
+    subjectCols = reshape(string(tabDef.SubjectCols), 1, []);
+    if strlength(qt) > 0 && ~isempty(subjectCols)
         if quickRegex
-            clauses(end+1) = "CAST(subject_id AS text) ~* " + CarasLabDB.sqlLiteral(qt);
+            tests = "CAST(" + subjectCols + " AS text) ~* " + CarasLabDB.sqlLiteral(qt);
         else
-            clauses(end+1) = "CAST(subject_id AS text) ILIKE " + ...
+            tests = "CAST(" + subjectCols + " AS text) ILIKE " + ...
                 CarasLabDB.sqlLiteral(local_likePattern(qt));
         end
+        clauses(end+1) = "(" + strjoin(tests, " OR ") + ")";
     end
 
     for i = 1:numel(rows)
@@ -167,6 +170,8 @@ function c = local_tagClause(tabDef, tagText, fnRef)
     end
 
     % Fixed tab -> entity-kind map: the kind is never taken from user text.
+    % The colony tabs hold rows that carry no tags: the Tags field, shared by
+    % all tabs, is not applied there (applyFilters says so).
     switch tabDef.Key
         case "projects",  kind = "project";
         case "subjects",  kind = "subject";
@@ -174,8 +179,7 @@ function c = local_tagClause(tabDef, tagText, fnRef)
         case "events",    kind = "event";
         case "artifacts", kind = "artifact";
         otherwise
-            error("CarasLabDBApp:tagsUnavailable", ...
-                "Tag filters are not available on the %s tab.", tabDef.Title);
+            return
     end
     pk = tabDef.Columns(1);              % PK is always the first column (internal)
 
