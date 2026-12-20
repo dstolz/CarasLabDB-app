@@ -3,7 +3,7 @@ function buildUI(obj)
 %
 %   Applies remembered geometry and the active-view toggle from preferences,
 %   builds the two toolbar rows (actions on the database as a whole, then
-%   actions on the selected row, with Copy / move files… at its far end),
+%   actions on the selected row, with Add colony record… and Copy / move files… at its far end),
 %   the browse tabs
 %   (Projects/Subjects/Sessions/Events/Artifacts, and the colony's
 %   Protocols/Assignments/Protocol use/Breeder pairs/Litters) plus the
@@ -37,9 +37,9 @@ function buildUI(obj)
     root.Padding = [6 6 6 6];
 
     % ---- toolbar, row 1: the database as a whole ----------------------------
-    tb = uigridlayout(root, [1 13]);
+    tb = uigridlayout(root, [1 12]);
     tb.Layout.Row = 1; tb.Layout.Column = 1;
-    tb.ColumnWidth = {80, 110, 90, 100, 100, 100, 110, 90, 140, 70, 150, '1x', 100};
+    tb.ColumnWidth = {80, 110, 90, 100, 100, 100, 110, 90, 140, 70, '1x', 100};
     tb.Padding = [0 0 0 0];
 
     uibutton(tb, "Text", "Refresh", "Tooltip", "Refresh (Ctrl+R)", ...
@@ -67,10 +67,6 @@ function buildUI(obj)
         "Tooltip", "Ask the database questions in plain language; it only reads, and every " + ...
         "tool call is listed with its result (Ctrl+Shift+A)", ...
         "ButtonPushedFcn", @(s,e) obj.onChat(s,e));
-    uibutton(tb, "Text", "Add colony record…", ...
-        "Tooltip", "Add a protocol, an approved number, a breeder pair or a litter, or put " + ...
-        "a subject on a protocol: of the colony tab shown, else you choose (Ctrl+Shift+B)", ...
-        "ButtonPushedFcn", @(s,e) obj.onColonyAdd(s,e));
     uilabel(tb, "Text", "");   % spacer
     obj.UI.ActiveOnly = uicheckbox(tb, "Text", "Active only", ...
         "Value", logical(obj.Prefs.UseActiveViews), ...
@@ -79,9 +75,11 @@ function buildUI(obj)
         "ValueChangedFcn", @(s,e) obj.onRefresh(s,e));
 
     % ---- toolbar, row 2: the selected row -----------------------------------
-    rb = uigridlayout(root, [1 10]);
+    % Row 1 is full at the default width (1180 px): the two actions that are
+    % not on the selected row sit at the far end of this one.
+    rb = uigridlayout(root, [1 11]);
     rb.Layout.Row = 2; rb.Layout.Column = 1;
-    rb.ColumnWidth = {90, 130, 80, 100, 90, 70, 110, 90, '1x', 150};
+    rb.ColumnWidth = {90, 130, 80, 100, 90, 70, 110, 90, '1x', 140, 150};
     rb.Padding = [0 0 0 0];
 
     uilabel(rb, "Text", "Selected row:", "HorizontalAlignment", "right");
@@ -111,8 +109,12 @@ function buildUI(obj)
         "record of the same bytes (Ctrl+Shift+C)", ...
         "ButtonPushedFcn", @(s,e) obj.onArtifactCopies(s,e));
     uilabel(rb, "Text", "");   % spacer
-    % Not an action on the selected row: at the far end of the row, where
-    % there is room for it.
+    % Not actions on the selected row: at the far end of the row, where
+    % there is room for them.
+    uibutton(rb, "Text", "Add colony record…", ...
+        "Tooltip", "Add a protocol, an approved number, a breeder pair or a litter, or put " + ...
+        "a subject on a protocol: of the colony tab shown, else you choose (Ctrl+Shift+B)", ...
+        "ButtonPushedFcn", @(s,e) obj.onColonyAdd(s,e));
     uibutton(rb, "Text", "Copy / move files…", ...
         "Tooltip", "Copy or move files to another folder; their records follow (Ctrl+M)", ...
         "ButtonPushedFcn", @(s,e) obj.onCopyMoveFiles(s,e));
