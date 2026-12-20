@@ -164,6 +164,28 @@ schema.
   reports bytes read per chunk, and a file not read whole to the size it had
   when the read began is `CarasLabDB:fileReadIncomplete`. Ctrl+? lists the shortcuts. Its settings persist
   through `getpref`/`setpref` (`loadPrefs`/`savePrefs`).
+- **The colony** (database-design.md §3.11): the browse tabs Protocols
+  (with `is_expired`, read through `lab.fn_protocol_expired`), Assignments
+  (`protocol_assignment_current`, or `protocol_assignment_history` when
+  Active only is off, earlier and withdrawn rows greyed), Protocol use
+  (`lab.protocol_usage`), Breeder pairs and Litters, read as the client's
+  colony getters read them (a tab's `Source` is an internal FROM item, never
+  text a user typed; the quick subject search looks in a tab's
+  `SubjectCols`, a pair's dam and sire). `showColonyEditor`: Add colony
+  record… (Ctrl+Shift+B, of the tab shown, else asked; on Subjects it puts
+  the selected subject on a protocol), Edit (Ctrl+D) of a pair, litter,
+  protocol or approved number, and Withdraw (Ctrl+Delete on Assignments).
+  Rules a change must keep: an edit writes only the fields changed, clears
+  an emptied one, and is confirmed with old and new values before anything
+  is written, as the subject editor does; the key of a pair, litter or
+  protocol is set only when adding; an approved number is never removed; an
+  assignment is never edited (a move is a new assignment, an assignment
+  entered in error is withdrawn with its reason); a date the record does
+  not give is left empty, never made up; "expired" and the counts are the
+  database's. The rows of these tabs carry no tags or variables: the Tags
+  field is not applied there (the status line says so), and Ctrl+T / Ctrl+L
+  say why. The forms page (the server's `web/forms`, Colony tab) changes the
+  same records; the dashboards show them.
 - **Ask the database** (Ctrl+Shift+A, toolbar "Ask…", `showChatWindow`, window
   not modal, closed with the app): a language model answers questions with the
   read-only tools of the server's MCP server, through the MATLAB AI Agent SDK

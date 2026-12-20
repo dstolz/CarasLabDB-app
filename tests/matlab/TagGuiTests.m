@@ -1865,6 +1865,73 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
         end
 
+        function colonyTabsListTheDatabasesRows(tc)
+            % The colony tabs list what the database holds, "expired" as
+            % lab.fn_protocol_expired answers it; Active only on the
+            % Assignments tab is each subject's protocol now, off the whole
+            % log; the quick subject search finds a pair by its dam; the
+            % shared Tags field is not applied to rows that carry no tags,
+            % and says so, without an alert.
+            w = tc.Fx.makeWorld("gui-colony", 0);
+            db = tc.Fx.Db;
+            m = tc.mainParts();
+            k = w.Key;
+            old = "R-OLD-" + k;
+            new = "R-NEW-" + k;
+            db.addProtocol(Code=old, Title="old", ExpiresOn=datetime(2021, 1, 1));
+            db.addProtocol(Code=new, Title="new", ExpiresOn=datetime(2099, 1, 1));
+            db.setProtocolSpeciesLimit(new, "meriones_unguiculatus", 4, Note="letter");
+            db.addBreederPair(PairCode="P-" + k, DamSubjectId=w.SubjectId);
+            db.addLitter(LitterId="L-" + k, PairCode="P-" + k, LitterNumber=1, NPups=5);
+            first = db.assignProtocol(w.SubjectId, old);
+            second = db.assignProtocol(w.SubjectId, new, AssignedOn=datetime(2026, 1, 2));
+            wrong = db.assignProtocol(w.SubjectId, old);
+            db.withdrawProtocolAssignment(wrong, "gui test: wrong protocol");
+
+            tc.chooseTab("protocols");
+            tc.press(m.Clear);
+            T = m.Tables.protocols.Data;
+            r = find(ismember(string(T.code), [old, new]));
+            tc.assertNumElements(r, 2, "both protocols are listed");
+            expired = logical(T.is_expired(r));
+            tc.verifyEqual(expired(:)', string(T.code(r))' == old, "is_expired is the database's answer");
+
+            tc.chooseTab("assignments");
+            active = findall(m.Fig, "Type", "uicheckbox", "Text", "Active only");
+            tc.choose(active, true);
+            got = LabScratchDb.column(m.Tables.assignments.Data, "assignment_id");
+            mine = double(m.Tables.assignments.Data.assignment_id(string(m.Tables.assignments.Data.subject_id) == w.SubjectId));
+            tc.verifyEqual(mine(:)', second, "Active only lists the subject's current assignment");
+            tc.verifyNotEmpty(got);
+            tc.choose(active, false);
+            T = m.Tables.assignments.Data;
+            mine = double(T.assignment_id(string(T.subject_id) == w.SubjectId));
+            tc.verifyEqual(sort(mine(:))', sort([first, second, wrong]), "the whole log, withdrawn row included");
+            tc.choose(active, true);
+
+            tc.chooseTab("pairs");
+            q = findall(m.Fig, "Type", "uieditfield", "Placeholder", "subject_id contains…");
+            tc.type(q, w.SubjectId);
+            tc.verifyEqual(LabScratchDb.column(m.Tables.pairs.Data, "pair_code"), "P-" + k, ...
+                "the quick search finds the pair by its dam");
+            tc.press(m.Clear);
+
+            tc.chooseTab("usage");
+            T = m.Tables.usage.Data;
+            r = find(string(T.protocol_code) == new);
+            tc.assertNumElements(r, 1);
+            tc.verifyEqual([double(T.approved_n(r)), double(T.n_ever_assigned(r)), double(T.n_remaining(r))], ...
+                [4, 1, 3], "lab.protocol_usage's numbers, the withdrawn assignment not counted");
+
+            tc.chooseTab("litters");
+            tc.type(m.TagField, "stage:raw");
+            tc.verifyEmpty(TagGuiTests.alerts(), "no alert for the Tags field on a colony tab");
+            tc.verifySubstring(string(m.Status.Text), "not applied");
+            tc.verifyTrue(ismember("L-" + k, LabScratchDb.column(m.Tables.litters.Data, "litter_id")), ...
+                "the litters are listed whatever the Tags field holds");
+            tc.press(m.Clear);
+        end
+
         function subjectsTabShowsProjectBadges(tc)
             % Each project_id cell of the Subjects tab shows its project's
             % badge: an icon file holding exactly the text lab.project_badge
@@ -2576,7 +2643,8 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             root = f.Children(1);
             m.Status = findall(root, "-depth", 1, "Type", "uilabel");
             m.Tables = struct();
-            for key = ["projects", "subjects", "sessions", "events", "artifacts"]
+            for key = ["projects", "subjects", "sessions", "events", "artifacts", ...
+                    "protocols", "assignments", "usage", "pairs", "litters"]
                 m.Tables.(key) = findall(findall(f, "Type", "uitab", "Tag", key), "Type", "uitable");
             end
         end
