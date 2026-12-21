@@ -21,7 +21,8 @@ function nDone = showFileTransferDialog(obj)
 %   cannot be reached, looks empty or holds another root's marker is
 %   refused before anything is listed (CARASLABDBAPP.FILEACCESS). Find
 %   (Ctrl+F) lists the files on disk and reads which of them CarasLabDB
-%   records there now (CarasLabDB.getArtifacts, PresentOnly=true). Nothing
+%   records there now (CarasLabDB.getArtifacts, ActiveOnly=true,
+%   PresentOnly=true: the current records, whatever "Active only" is). Nothing
 %   is read or written by a search but the listing.
 %
 %   The list shows each file, whether CarasLabDB records it, where it would
@@ -34,7 +35,11 @@ function nDone = showFileTransferDialog(obj)
 %   2. Where to. A storage location, the folder it is at on this computer,
 %   a folder below it, and "Keep subfolders" (files found in subfolders go
 %   to the same subfolders below the destination; otherwise all go directly
-%   into it). "New folder" + Create folder (Ctrl+N) makes a folder in the
+%   into it). The destination's storage location is judged as the searched
+%   one is (CARASLABDBAPP.DESTINATIONROOTPROBLEM): one that cannot be
+%   reached, looks empty or holds another root's marker is refused, with
+%   its reason, before anything is copied, and it is looked at again before
+%   each file. "New folder" + Create folder (Ctrl+N) makes a folder in the
 %   destination and makes it the destination; a destination that does not
 %   exist yet is created after asking. Operation: Copy or Move. A note,
 %   kept with the record of each copy or move.
@@ -496,6 +501,13 @@ function nDone = showFileTransferDialog(obj)
                 "computer at"" under Where to).";
             return
         end
+        % The root itself is judged as the searched one is: a file put under
+        % another root's folder, or under a mount point whose share is not
+        % mounted, would be recorded as a file of this root.
+        why = CarasLabDBApp.destinationRootProblem(typed, rootName);
+        if strlength(why) > 0
+            return
+        end
         mount = local_folder(typed);
         if ismissing(mount)
             why = "The folder " + typed + " (storage location " + rootName + ") cannot be found " + ...
@@ -630,10 +642,11 @@ function nDone = showFileTransferDialog(obj)
         end
         try
             if strlength(folderRel) == 0
-                A = db.getArtifacts(StorageRootId=rid, PresentOnly=true, Tags=allOf, NotTags=noneOf);
+                A = db.getArtifacts(StorageRootId=rid, ActiveOnly=true, PresentOnly=true, ...
+                    Tags=allOf, NotTags=noneOf);
             else
                 A = db.getArtifacts(StorageRootId=rid, PathPrefix=folderRel + "/", ...
-                    PresentOnly=true, Tags=allOf, NotTags=noneOf);
+                    ActiveOnly=true, PresentOnly=true, Tags=allOf, NotTags=noneOf);
             end
         catch dbErr
             progLine1.Text = "CarasLabDB could not be read.";
@@ -914,8 +927,19 @@ function nDone = showFileTransferDialog(obj)
             end
             r = files(k);
             files(k).Status = "Working…";
-            tick(0, est(k), true);
+            started = false;
             try
+                % Inside the try: TICK draws, which runs a waiting click on
+                % Stop, and then throws. A Stop that lands here ends the run
+                % as one during a file does, with this file not started.
+                tick(0, est(k), true);
+                started = true;
+                % Looked at again before each file: a share that dropped
+                % since Start leaves its mount point, an empty folder.
+                rootWhy = CarasLabDBApp.destinationRootProblem(destMount, destRoot);
+                if strlength(rootWhy) > 0
+                    error("CarasLabDBApp:destinationRoot", "%s", rootWhy);
+                end
                 local_ensureFolder(fileparts(r.Dst));
                 problem = local_destinationProblem(db, r, r.Dst, r.DstRel, destRid, ...
                     searched.RootId, strings(0, 1));
@@ -952,6 +976,10 @@ function nDone = showFileTransferDialog(obj)
                 end
             catch err
                 if err.identifier == "CarasLabDBApp:transferStopped"
+                    if ~started
+                        stoppedAt = n;      % nothing of this file was touched
+                        break
+                    end
                     files(k).Status = "Stopped: this file was undone; nothing changed for it.";
                     stoppedAt = n + 1;
                     doneBytes = doneBytes + est(k);
@@ -1045,6 +1073,11 @@ function r = local_file(path, rel, folder, bytes, A, hits)
         "Registered", ~isempty(hits), "Ids", strings(1, 0), "Checksum", "", "Algo", "", ...
         "RecSize", NaN, "Problem", "", "Use", false, "Status", "", "Done", false, ...
         "Dst", "", "DstRel", "");
+    if isnan(bytes)
+        % DIR gave the entry no size (CARASLABDBAPP.ENTRYBYTES): nothing to copy or verify.
+        r.Problem = "its size cannot be read on disk (it may be a link that leads nowhere), " + ...
+            "so it cannot be copied or verified";
+    end
     if isempty(hits)
         return
     end
@@ -1055,7 +1088,9 @@ function r = local_file(path, rel, folder, bytes, A, hits)
     r.Algo = local_text(A.checksum_algo(h));
     r.RecSize = local_num(A.size_bytes(h));
     r.Use = true;
-    if numel(hits) > 1
+    if strlength(r.Problem) > 0
+        % no size on disk: said above
+    elseif numel(hits) > 1
         r.Problem = "several CarasLabDB records (" + strjoin(ids, ", ") + ") describe this " + ...
             "file; settle them first (Locate file… / File… on the Artifacts tab)";
     elseif ~ismember(r.Algo, ["sha256", "md5"])
@@ -1121,7 +1156,8 @@ function why = local_destinationProblem(db, r, dst, rel, destRid, srcRid, takenK
     end
     T = db.getArtifacts(StorageRootId=destRid, RelativePath=rel, ActiveOnly=true);
     if height(T) > 0
-        present = db.getArtifacts(StorageRootId=destRid, RelativePath=rel, PresentOnly=true);
+        present = db.getArtifacts(StorageRootId=destRid, RelativePath=rel, ActiveOnly=true, ...
+            PresentOnly=true);
         state = "recorded as moved, replaced or deleted";
         if height(present) > 0
             state = "recorded as being there, although nothing is on disk";
@@ -1178,13 +1214,15 @@ function res = local_notRecordedAfterAll(db, r, srcRid, info)
     %   Windows ignoring case); a record of these bytes at this place whose
     %   path is spelled otherwise, or one added since, would be left pointing
     %   at nothing. Moving the file back is TRANSFERFILE's undo.
-    T = db.getArtifacts(StorageRootId=srcRid, RelativePath=r.Rel, PresentOnly=true);
+    T = db.getArtifacts(StorageRootId=srcRid, RelativePath=r.Rel, ActiveOnly=true, ...
+        PresentOnly=true);
     if height(T) > 0
         error("CarasLabDBApp:recordedAfterAll", ...
             "CarasLabDB records a file at %s (artifact %s); Find again and move it " + ...
             "as a recorded file.", r.Rel, local_text(T.artifact_id(1)));
     end
-    T = db.getArtifacts(StorageRootId=srcRid, Checksum=info.Hash, PresentOnly=true);
+    T = db.getArtifacts(StorageRootId=srcRid, Checksum=info.Hash, ActiveOnly=true, ...
+        PresentOnly=true);
     if height(T) > 0
         rels = local_text(T.relative_path);
         hit = find(strcmpi(rels, r.Rel), 1);
@@ -1354,7 +1392,9 @@ function T = local_table(files, goes, rootIds, rootNames, srcRid, includeUnreg)
         name(k) = r.Name;
         parts = split(r.Rel, "/");
         folder(k) = local_place(srcRid, strjoin(parts(1:end-1), "/"), rootIds, rootNames);
-        sz(k) = local_bytes(r.Bytes);
+        if ~isnan(r.Bytes)
+            sz(k) = local_bytes(r.Bytes);
+        end
         if r.Registered
             rec(k) = "recorded";
             if numel(r.Ids) > 1
@@ -1418,7 +1458,9 @@ function [paths, sizes, counts] = local_listFiles(folder, nameOk, recursive, tic
             if ~isempty(fileNames)
                 keep = reshape(logical(nameOk(fileNames)), 1, []);
                 if any(keep)
-                    bytes = [d(isFile).bytes];
+                    % One size per entry: [d.bytes] would drop an entry that
+                    % has none and pair every later size with another name.
+                    bytes = CarasLabDBApp.entryBytes(d(isFile));
                     keptPaths{end+1} = reshape(string(fullfile(here, cellstr(fileNames(keep)))), [], 1); %#ok<AGROW>
                     keptSizes{end+1} = reshape(double(bytes(keep)), [], 1); %#ok<AGROW>
                     counts.Matched = counts.Matched + nnz(keep);

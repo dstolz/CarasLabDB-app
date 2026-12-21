@@ -3,19 +3,23 @@ classdef FileTransferTests < matlab.unittest.TestCase
 %
 %   CarasLabDBApp.transferFile -- one file copied or moved, verified by its
 %   checksum, recorded through a function the caller gives, never
-%   overwriting -- and CarasLabDBApp.namePattern, the simplified file-name
-%   patterns of the Copy or move files window. The window itself, with the
-%   records it writes, is tested in TagGuiTests (copy and move files).
+%   overwriting -- CarasLabDBApp.namePattern, the simplified file-name
+%   patterns of the Copy or move files window, and
+%   CarasLabDBApp.destinationRootProblem, its judgment of the storage
+%   location files are put in. The window itself, with the records it
+%   writes, is tested in TagGuiTests (copy and move files).
 %
 %   The rules under test: nothing is overwritten; a file whose checksum is
 %   not the expected one is not transferred; when the record cannot be
 %   written, or the transfer is stopped, the transfer is undone and nothing
 %   has changed; a move removes the original only after its copy is
-%   verified and recorded.
+%   verified and recorded; nothing is put under a folder that is another
+%   storage location's, is empty or cannot be reached.
 %
 %   results = runtests("tests/matlab/FileTransferTests.m")
 %
-%   See also CARASLABDBAPP.TRANSFERFILE, CARASLABDBAPP.NAMEPATTERN, TAGGUITESTS.
+%   See also CARASLABDBAPP.TRANSFERFILE, CARASLABDBAPP.NAMEPATTERN,
+%   CARASLABDBAPP.DESTINATIONROOTPROBLEM, TAGGUITESTS.
 
     properties
         Root string = ""        % a folder made for the test
@@ -93,7 +97,46 @@ classdef FileTransferTests < matlab.unittest.TestCase
             end
         end
 
-        % ---- transferFile: copies --------------------------------------------
+        % ---- destinationRootProblem ------------------------------------------
+        function aMountedRootTakesFiles(tc)
+            % tc.Root holds the folders "from" and "to": it is not empty.
+            tc.verifyEqual(CarasLabDBApp.destinationRootProblem(tc.Root, "nas-main"), "", ...
+                "a folder with something in it and no marker of another root");
+            FileTransferTests.writeTo(tc.path(".caraslabdb-root.json"), ...
+                uint8('{"name": "nas-main", "root_id": 3}'));
+            tc.verifyEqual(CarasLabDBApp.destinationRootProblem(tc.Root, "nas-main"), "", ...
+                "its own marker is accepted");
+            tc.verifyEqual(CarasLabDBApp.destinationRootProblem(tc.Root, ""), "", ...
+                "no root named: only that it is there and not empty");
+        end
+
+        function aFolderOfAnotherRootTakesNoFiles(tc)
+            FileTransferTests.writeTo(tc.path(".caraslabdb-root.json"), ...
+                uint8('{"name": "nas-other", "root_id": 9}'));
+            why = CarasLabDBApp.destinationRootProblem(tc.Root, "nas-main");
+            tc.verifySubstring(why, "is storage location nas-other, not nas-main");
+            FileTransferTests.writeTo(tc.path(".caraslabdb-root.json"), uint8('not json {'));
+            why = CarasLabDBApp.destinationRootProblem(tc.Root, "nas-main");
+            tc.verifySubstring(why, "cannot be read", "a marker that cannot be read is not taken for this root's");
+        end
+
+        function anEmptyOrAbsentMountPointTakesNoFiles(tc)
+            % An unmounted share: its mount point is an empty folder, or is not there.
+            why = CarasLabDBApp.destinationRootProblem(tc.path("to"), "nas-main");
+            tc.verifySubstring(why, "has nothing in it");
+            tc.verifySubstring(why, "storage location nas-main");
+            why = CarasLabDBApp.destinationRootProblem(tc.path("not-there"), "nas-main");
+            tc.verifySubstring(why, "cannot be reached or listed from this computer");
+            why = CarasLabDBApp.destinationRootProblem("", "nas-main");
+            tc.verifySubstring(why, "does not know where storage location nas-main is");
+            for p = [tc.path("to"), tc.path("not-there"), ""]
+                why = CarasLabDBApp.destinationRootProblem(p, "nas-main");
+                tc.verifyTrue(endsWith(why, "."), "a sentence a caller can add to: " + why);
+            end
+            tc.verifyEmpty(FileTransferTests.listing(tc.path("to")), "the judgment writes nothing");
+            tc.verifyFalse(isfolder(tc.path("not-there")), "and makes no folder");
+        end
+
         function aCopyIsIdenticalAndTheOriginalStays(tc)
             bytes = FileTransferTests.bytes(5000);
             src = tc.write("from/a.dat", bytes);
