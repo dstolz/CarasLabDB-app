@@ -27,10 +27,28 @@ Layout:
   chat. `startCarasLabDBApp` puts its root on the path when it is there
   (never `genpath`); without it everything but the chat works.
 - `tests/`: `tests/matlab` (`TagGuiTests`, `FileRecoveryTests`, `FileTransferTests`,
-  `ChatTests`, `alertSpy/`),
+  `ChatTests`, `VersionTests`, `alertSpy/`),
   `run_matlab_tests.m`, `Run-MatlabTests.ps1`, `setup_test_paths.m`,
   `check_matlab_syntax.py`.
 - `examples/carasLabDBApp_demo.m`.
+- `VERSION`, `tools/code_version.py`: the code version (below).
+
+## Code version
+
+The app's code has a version: the last two digits of the year and one capital
+letter. **27A** is the first (the launch, January 2027), then 27B, 27C, ...,
+and 28A the first of 2028. The server and the client use the same scheme,
+each with a version of its own.
+
+- `VERSION` at the root states it and `CarasLabDBApp.Version` repeats it (the
+  Explorer window shows it in its title); `python tools/code_version.py` (CI)
+  fails when the two differ, `--set 27B` writes both, and `VersionTests`
+  holds the constant to the file in MATLAB.
+- **It is advanced only when the repository's owner says so**, never as part
+  of another change and never by an agent on its own.
+- It is not the interface version of the client the app asks for (`needed` in
+  `startCarasLabDBApp`, the client's `labclient.Api.Version`), and the app
+  decides nothing by it.
 
 ## Boundary rules
 
@@ -259,9 +277,9 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   its own preferences folder, a log, a timeout, and exit 3 with an `ACTION
   NEEDED` block if a dialog waits for a person. `TagGuiTests` (the app's browse
   filters, tag editor, variables editor, scan-directories and project dialogs,
-  driven with `matlab.uitest`), `FileRecoveryTests`, `FileTransferTests` and `ChatTests` (the
+  driven with `matlab.uitest`), `FileRecoveryTests`, `FileTransferTests`, `ChatTests` (the
   chat's rules, with the SDK's request seam in place of a model: no database, network or
-  display) live here; `LabScratchDb`,
+  display) and `VersionTests` (the code version) live here; `LabScratchDb`,
   `RecordingConnection` and the other shared fixtures come from
   `external/CarasLabDB-client/tests/matlab` (`setup_test_paths`). The database
   tests are opt-in through `CARASLABDB_MTEST_ADMIN` (see `LabScratchDb`; the

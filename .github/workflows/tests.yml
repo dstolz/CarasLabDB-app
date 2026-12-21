@@ -1,5 +1,5 @@
 # The app's checks: its MATLAB files parsed with Octave (`matlab-syntax`) and
-# its MATLAB tests (tests/matlab: TagGuiTests, FileRecoveryTests, FileTransferTests, ChatTests) in MATLAB on
+# its MATLAB tests (tests/matlab: TagGuiTests, FileRecoveryTests, FileTransferTests, ChatTests, VersionTests) in MATLAB on
 # Linux, under Xvfb, against a PostgreSQL service (`matlab`). The client is the
 # submodule external/CarasLabDB-client, so every job checks it out. The
 # database tests need schema.sql and grants.sql of the server: dstolz/CarasLabDB
@@ -35,6 +35,9 @@ jobs:
 
       - name: Parse every MATLAB file of the app
         run: python3 tests/check_matlab_syntax.py
+
+      - name: The code version is stated the same everywhere
+        run: python3 tools/code_version.py
 
   # MathWorks actions license MATLAB and the Database Toolbox without a token
   # because the repository is public; a private repository would need a batch
