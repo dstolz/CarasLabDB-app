@@ -2,18 +2,23 @@ classdef FileRecoveryTests < matlab.unittest.TestCase
 %FILERECOVERYTESTS The judgments behind finding a missing file, without a database or a display.
 %
 %   CarasLabDBApp.fileAccess -- whether a recorded file can be reached on
-%   this computer, and if not, why -- and CarasLabDBApp.recoveryVerdict --
-%   what a search found, in plain language. Both are what the file-location
-%   window and the find-missing-files dialog show; the dialogs themselves
-%   are tested in TagGuiTests (find files, locate file).
+%   this computer, and if not, why -- CarasLabDBApp.recoveryVerdict -- what
+%   a search found, in plain language -- CarasLabDBApp.checkHistory -- what
+%   the file's recorded checks say -- and CarasLabDBApp.entryBytes, the
+%   sizes of a folder listing. They are what the file-location window and
+%   the find-missing-files dialog show; the dialogs themselves are tested
+%   in TagGuiTests (find files, locate file).
 %
-%   The rule under test: a file is reported missing only when its storage
+%   The rules under test: a file is reported missing only when its storage
 %   location is reachable and its folder can be listed; a match is only
-%   ever a checksum match; an incomplete search is never "No match".
+%   ever a checksum match; an incomplete search is never "No match"; the
+%   time a result was first found is never given as the latest check; a
+%   listed file's size is its own.
 %
 %   results = runtests("tests/matlab/FileRecoveryTests.m")
 %
-%   See also CARASLABDBAPP.FILEACCESS, CARASLABDBAPP.RECOVERYVERDICT, TAGGUITESTS.
+%   See also CARASLABDBAPP.FILEACCESS, CARASLABDBAPP.RECOVERYVERDICT,
+%   CARASLABDBAPP.CHECKHISTORY, CARASLABDBAPP.ENTRYBYTES, TAGGUITESTS.
 
     properties
         Mount string = ""       % a storage root made for the test
@@ -199,9 +204,88 @@ classdef FileRecoveryTests < matlab.unittest.TestCase
             tc.verifyEqual([kind, label], ["none", "No match"]);
             tc.verifySubstring(text, "Searched in nas-main:G-1 completely");
         end
+
+        % ---- checkHistory ---------------------------------------------------
+        function theLatestCheckIsWhenTheResultWasLastFound(tc)
+            % One 'ok' result: first found on day 0, found again at every
+            % check up to day 19. The database keeps it as one row.
+            day0 = FileRecoveryTests.onDay(0);
+            h = CarasLabDBApp.checkHistory("ok", day0, FileRecoveryTests.onDay(19));
+            tc.verifyEqual(h.LatestStatus, "ok");
+            tc.verifyEqual(h.LatestAt, FileRecoveryTests.onDay(19), ...
+                "the latest check is the last time the result was found, not the first");
+            tc.verifyEqual(h.LatestSince, day0, "since when the checks find it");
+            tc.verifyEqual(h.LastSeen, FileRecoveryTests.onDay(19), "last found at the latest check");
+            tc.verifyTrue(isnat(h.GoneSince), "no check has missed it");
+        end
+
+        function lastSeenIsTheLastOkCheckAndGoneSinceTheFirstMiss(tc)
+            % Newest result first, as the client returns them.
+            status = ["missing"; "error"; "missing"; "ok"; "missing"];
+            first = FileRecoveryTests.onDay([10; 8; 6; 1; 0]);
+            last = FileRecoveryTests.onDay([15; 8; 7; 5; 0]);
+            h = CarasLabDBApp.checkHistory(status, first, last);
+            tc.verifyEqual(h.LatestStatus, "missing");
+            tc.verifyEqual(h.LatestAt, FileRecoveryTests.onDay(15), "the latest check that missed it");
+            tc.verifyEqual(h.LatestSince, FileRecoveryTests.onDay(10));
+            tc.verifyEqual(h.LastSeen, FileRecoveryTests.onDay(5), ...
+                "the last check that found it (day 5), not the first of that result (day 1)");
+            tc.verifyEqual(h.GoneSince, FileRecoveryTests.onDay(6), ...
+                "the first check of the oldest 'missing' result after it was last found");
+        end
+
+        function aFileNeverFoundHasNoLastSeen(tc)
+            h = CarasLabDBApp.checkHistory(["mismatch"; "missing"], ...
+                FileRecoveryTests.onDay([4; 2]), FileRecoveryTests.onDay([4; 3]));
+            tc.verifyTrue(isnat(h.LastSeen), "no 'ok' result");
+            tc.verifyEqual(h.GoneSince, FileRecoveryTests.onDay(2), ...
+                "only 'missing' says it was not there: a mismatch found a file");
+            tc.verifyEqual(h.LatestAt, FileRecoveryTests.onDay(4));
+        end
+
+        function noChecksSayNothing(tc)
+            h = CarasLabDBApp.checkHistory(strings(0, 1), NaT(0, 1), NaT(0, 1));
+            tc.verifyEqual(h.LatestStatus, "");
+            tc.verifyTrue(isnat(h.LatestAt) && isnat(h.LatestSince));
+            tc.verifyTrue(isnat(h.LastSeen) && isnat(h.GoneSince));
+        end
+
+        % ---- entryBytes -----------------------------------------------------
+        function anEntryWithoutASizeKeepsItsPlace(tc)
+            % What DIR gives for a link that leads nowhere: bytes is [].
+            d = struct("name", {"a.dat", "dangling", "b.dat"}, "bytes", {3, [], 5}, ...
+                "isdir", {false, false, false});
+            sizes = CarasLabDBApp.entryBytes(d);
+            tc.verifyEqual(sizes, [3 NaN 5], "b.dat keeps its own size");
+            tc.verifyNumElements([d.bytes], 2, "which is what [d.bytes] loses");
+            tc.verifyEqual(CarasLabDBApp.entryBytes(d([])), zeros(1, 0));
+        end
+
+        function theSizesOfAListingAreOnePerEntry(tc)
+            FileRecoveryTests.write(tc.Mount, "one.dat", uint8('1'));
+            FileRecoveryTests.write(tc.Mount, "four.dat", uint8('4444'));
+            if ~ispc
+                % A link that leads nowhere, where the platform has them.
+                link = string(fullfile(tc.Mount, "dangling.dat"));
+                system("ln -s '" + string(fullfile(tc.Mount, "nowhere")) + "' '" + link + "'");
+                tc.addTeardown(@() system("rm -f '" + link + "'"));
+            end
+            d = dir(char(tc.Mount));
+            sizes = CarasLabDBApp.entryBytes(d);
+            tc.assertNumElements(sizes, numel(d), "one size per entry");
+            names = string({d.name});
+            tc.verifyEqual(sizes(names == "one.dat"), 1);
+            tc.verifyEqual(sizes(names == "four.dat"), 4);
+            tc.verifyEqual(sizes(names == "keep.txt"), 1);
+        end
     end
 
     methods (Static, Access = private)
+        function t = onDay(n)
+            %ONDAY Noon (UTC) N days after 2026-11-01, one per element of N.
+            t = datetime(2026, 11, 1, 12, 0, 0, "TimeZone", "UTC") + days(n);
+        end
+
         function c = found(verified, unverified, differs, incomplete)
             c = struct("Verified", verified, "Unverified", unverified, "Differs", differs, ...
                 "Incomplete", incomplete, "Why", "", "Where", "nas-main:G-1");

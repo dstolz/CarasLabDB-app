@@ -696,7 +696,10 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
                     r.RootId = rid;
                     r.Bytes = sizes(i);
                     r.Label = "Different file";
-                    if ~isnan(t.Size) && sizes(i) ~= t.Size
+                    if isnan(sizes(i))
+                        r.State = "Same name, but it has no size on disk (it may be a link " + ...
+                            "that leads nowhere), so there is nothing to read: not this recording.";
+                    elseif ~isnan(t.Size) && sizes(i) ~= t.Size
                         r.State = "Same name, but a different size (" + local_bytes(sizes(i)) + ...
                             "; the recording has " + local_bytes(t.Size) + "): not this recording.";
                     else
@@ -1088,10 +1091,12 @@ end
 
 function c = local_candidates(t, sizes, usePattern)
     %LOCAL_CANDIDATES Indexes of the listed files that could be target T.
+    %   An entry with no size on disk (NaN: a link that leads nowhere) is
+    %   never one: there is nothing of it to read.
     if ~isnan(t.Size)
         c = find(sizes == t.Size);
     elseif usePattern
-        c = (1:numel(sizes))';
+        c = find(~isnan(sizes));
     else
         c = zeros(0, 1);
     end
@@ -1178,13 +1183,17 @@ end
 
 function s = local_checkAudit(db, id, vid)
     %LOCAL_CHECKAUDIT The check just recorded, as the database stored it.
+    %   VID is the row of the result the check found. When the file's latest
+    %   result was that one already, the check is counted with it, and the
+    %   row's verified_at / verified_login are of the check that FIRST found
+    %   it: the check just made is last_verified_at / last_verified_login.
     s = "a check of the file was added; the earlier checks that did not find it are kept.";
     try
         V = db.getArtifactVerifications(ArtifactId=id);
         k = find(double(V.verification_id) == double(vid), 1);
         if ~isempty(k)
-            s = "a check of the file was added (" + local_when(local_time(V.verified_at(k))) + ...
-                ", login " + local_or(local_text(V.verified_login(k)), "(unknown)") + ...
+            s = "a check of the file was added (" + local_when(local_time(V.last_verified_at(k))) + ...
+                ", login " + local_or(local_text(V.last_verified_login(k)), "(unknown)") + ...
                 "); the earlier checks that did not find it are kept.";
         end
     catch
@@ -1249,7 +1258,9 @@ function [paths, sizes, counts] = local_listFiles(folder, nameOk, tick)
             if ~isempty(fileNames)
                 keep = reshape(logical(nameOk(fileNames)), 1, []);
                 if any(keep)
-                    bytes = [d(isFile).bytes];
+                    % One size per entry: [d.bytes] would drop an entry that
+                    % has none and pair every later size with another name.
+                    bytes = CarasLabDBApp.entryBytes(d(isFile));
                     keptPaths{end+1} = reshape(string(fullfile(here, cellstr(fileNames(keep)))), [], 1); %#ok<AGROW>
                     keptSizes{end+1} = reshape(double(bytes(keep)), [], 1); %#ok<AGROW>
                     counts.Matched = counts.Matched + nnz(keep);
@@ -1332,7 +1343,7 @@ function r = local_registration(db, r, t)
         return
     end
     present = db.getArtifacts(StorageRootId=r.RootId, RelativePath=r.Rel, Checksum=t.Checksum, ...
-        PresentOnly=true);
+        ActiveOnly=true, PresentOnly=true);
     if height(present) == 0
         r.Kind = "gone";
         r.Label = "Needs attention";
@@ -1483,10 +1494,12 @@ end
 
 function [goneSince, lastSeen] = local_history(db, id)
     %LOCAL_HISTORY When the file's checks stopped finding it, and when one last did.
-    %   From the checks of the file (every row describing it), newest
-    %   first: GONESINCE is the oldest 'missing' check of the latest unbroken run of
-    %   checks that did not find it ('ok'), LASTSEEN the 'ok' check before that run. NaT
-    %   for what the history does not say.
+    %   From the checks of the file (every row describing it), by
+    %   CARASLABDBAPP.CHECKHISTORY: GONESINCE is when the oldest 'missing'
+    %   result of the latest unbroken run of results that are not 'ok' was
+    %   first found, LASTSEEN the latest check of the 'ok' result before
+    %   that run (the last time it was found, not the first). NaT for what
+    %   the history does not say.
     goneSince = NaT("TimeZone", "local");
     lastSeen = NaT("TimeZone", "local");
     try
@@ -1497,23 +1510,12 @@ function [goneSince, lastSeen] = local_history(db, id)
     if height(V) == 0
         return
     end
-    status = local_text(V.status);
-    at = local_time(V.verified_at);
-    k = 1;
-    while k <= numel(status) && status(k) ~= "ok"
-        k = k + 1;
-    end
-    % Only a 'missing' check says the file was not there ('mismatch' found
-    % it, an error could not look): the oldest of those in the run.
-    for m = k - 1:-1:1
-        if status(m) == "missing"
-            goneSince = at(m);
-            break
-        end
-    end
-    if k <= numel(status)
-        lastSeen = at(k);
-    end
+    % A row is one result: verified_at when it was first found,
+    % last_verified_at the latest check that found it again.
+    h = CarasLabDBApp.checkHistory(local_text(V.status), local_time(V.verified_at), ...
+        local_time(V.last_verified_at));
+    goneSince = h.GoneSince;
+    lastSeen = h.LastSeen;
 end
 
 function v = local_firstRoot(targets, rootIds)

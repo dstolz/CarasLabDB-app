@@ -840,6 +840,8 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.verifySubstring(s(1), "was not modified");
             tc.verifySubstring(s(1), "The move is in its history: recorded ");
             tc.verifySubstring(s(2), "File confirmed at its original location.");
+            tc.verifySubstring(s(2), "a check of the file was added (", ...
+                "the check just made is read back with its time and login (last_verified_at)");
             tc.verifyEqual(obs("after"), ["Recorded"; "Recorded"], "both rows are recorded");
             tc.verifyEqual(n, 2, "the dialog returns the number of files recorded");
 

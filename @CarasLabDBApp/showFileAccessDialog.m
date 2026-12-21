@@ -297,8 +297,15 @@ function info = local_resolve(db, id, rootIds, rootNames)
     try
         V = db.getArtifactVerifications(ArtifactId=info.CurrentId, ByFile=true);
         if height(V) > 0
-            info.LastCheck = local_text(V.status(1)) + ", " + ...
-                local_when(local_time(V.verified_at(1)));
+            % A row is one result: verified_at is when it was first found,
+            % last_verified_at the latest check that found it again.
+            h = CarasLabDBApp.checkHistory(local_text(V.status), local_time(V.verified_at), ...
+                local_time(V.last_verified_at));
+            info.LastCheck = h.LatestStatus + ", " + local_when(h.LatestAt);
+            if h.LatestSince < h.LatestAt
+                info.LastCheck = info.LastCheck + " (this result since " + ...
+                    local_when(h.LatestSince) + ")";
+            end
         end
     catch
     end

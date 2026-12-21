@@ -48,7 +48,7 @@ jobs:
     # Pinned: MathWorks lists the Ubuntu versions each release supports, and
     # ubuntu-latest moves ahead of them.
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -99,6 +99,6 @@ jobs:
 
       - name: Run the MATLAB tests
         uses: matlab-actions/run-command@v3
-        timeout-minutes: 15
+        timeout-minutes: 30
         with:
           command: addpath("tests"); run_matlab_tests

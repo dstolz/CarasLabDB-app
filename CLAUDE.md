@@ -145,7 +145,14 @@ schema.
   the size or modification time changed is refused (`changedWhileRead`); the
   confirmation and
   the summary say that only the database's record changes, never the
-  file. Copy or move files (Ctrl+M, toolbar "Copy / move files…",
+  file; what the file's recorded checks say is `CarasLabDBApp.checkHistory`'s
+  (database-free): a row of `getArtifactVerifications` is one result, its
+  `verified_at` when that result was first found and `last_verified_at` the
+  latest check that found it again, so "latest check" and "last found" (the
+  note a move starts with too) are `last_verified_at` / `last_verified_login`
+  and only "not found from" is `verified_at`; a listed file's size is taken
+  one per entry (`CarasLabDBApp.entryBytes`: an entry `dir` gives no size
+  is never a candidate and is never taken). Copy or move files (Ctrl+M, toolbar "Copy / move files…",
   `showFileTransferDialog`, window "Copy or move files") finds files below a
   folder of a mounted storage root (optionally its subfolders) by a
   simplified name pattern (`CarasLabDBApp.namePattern`: `*`, `?`, `#`,
@@ -170,8 +177,17 @@ schema.
   the file's, whose checksum is blake3, or that shares its file with another
   record is not taken; a file not in CarasLabDB gets no record, and its move
   is undone if CarasLabDB records those bytes at its place after all. A
-  destination where CarasLabDB has an active record is refused. Progress
-  (bytes, speed, time taken and left, Stop) is shown in the window. Copy
+  destination where CarasLabDB has an active record is refused. The
+  destination's storage root is judged as the searched one is
+  (`CarasLabDBApp.destinationRootProblem`, database-free, on `fileAccess`):
+  a folder that cannot be reached, is empty or holds another root's marker
+  is refused with its reason before anything is copied, and is looked at
+  again before each file; a destination folder below it that does not exist
+  yet may still be made. The records the window reads are the current ones
+  whatever "Active only" is (`ActiveOnly=true` with every `PresentOnly=true`).
+  Progress (bytes, speed, time taken and left, Stop) is shown in the window;
+  a Stop ends the run with its summary wherever it lands, the file not
+  started left "Not started". Copy
   of… (Ctrl+Shift+C, Artifacts tab, `showArtifactCopyDialog`, window
   "Copies of a file") shows what the selected file is a copy of and the
   copies made of it (`getArtifactCopies`), lists the other current records
