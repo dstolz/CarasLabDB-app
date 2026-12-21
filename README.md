@@ -14,6 +14,11 @@ uses the [MATLAB AI Agent SDK](https://github.com/matlab/matlab-ai-agent-sdk)
 (a second submodule, `external/matlab-ai-agent-sdk`; a Research Preview,
 pinned to one commit) and the server's MCP server on the computer (below).
 
+The code version is in [VERSION](VERSION) and in the Explorer window's title:
+the last two digits of the year and a capital letter, **27A** first, then 27B,
+and 28A the first of 2028 (`CarasLabDBApp.Version`). The server and the client
+use the same scheme.
+
 ## Clone
 
 ```

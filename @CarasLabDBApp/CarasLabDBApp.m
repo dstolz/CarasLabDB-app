@@ -63,6 +63,10 @@ classdef CarasLabDBApp < handle
         BadgeFiles = []                 % containers.Map: project_id -> badge file ("" if unreadable)
     end
 
+    properties (Constant)
+        Version = "27A"             % code version of the app: year and letter (the file VERSION)
+    end
+
     properties (Constant, Access = private)
         PrefGroup = "CarasLabDBApp"
         NumFilterRows = 4
