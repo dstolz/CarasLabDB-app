@@ -149,6 +149,12 @@ jobs:
             ${{ (github.event_name == 'pull_request' && matrix.release != 'R2025a')
             && 'run_matlab_tests(Exclude="TagGuiTests")' || 'run_matlab_tests' }}
 
+      # The same screen, small and grey, as text in this log: the artifact
+      # below needs a person with a browser, the log does not.
+      - name: Show the screen of a stalled gesture
+        if: failure()
+        run: python3 tests/screen_to_log.py gui-failures
+
       - name: Keep the screens of a failed run
         if: failure()
         uses: actions/upload-artifact@v4

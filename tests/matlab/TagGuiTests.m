@@ -3269,7 +3269,13 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             parts = strings(1, 0);
             try
                 for f = reshape(findall(groot, "Type", "figure"), 1, [])
-                    parts(end+1) = "window '" + string(f.Name) + "' " + string(get(f, "WaitStatus")) + ...
+                    % a window that waits for nothing has no WaitStatus at
+                    % all ([]): string([]) is empty, and would end the report
+                    waits = strjoin(reshape(string(get(f, "WaitStatus")), 1, []), ",");
+                    if strlength(waits) == 0
+                        waits = "not waiting";
+                    end
+                    parts(end+1) = "window '" + strjoin(reshape(string(f.Name), 1, []), " ") + "' " + waits + ...
                         " visible=" + string(f.Visible) + " style=" + string(f.WindowStyle); %#ok<AGROW>
                 end
                 for prop = ["Enable", "Visible", "Position"]
