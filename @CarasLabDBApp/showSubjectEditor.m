@@ -18,7 +18,9 @@ function showSubjectEditor(obj, mode, subjectId)
 %
 %   The entries are checked, confirmed and written while the form is still
 %   open (pFormDialog's accept hook), so a value refused here or by the
-%   database does not lose what was typed.
+%   database does not lose what was typed. A confirmed edit is written only
+%   if the fields to be written still hold what the form was loaded with
+%   (CarasLabDBApp.checkUnchanged).
 %
 %   See also CARASLABDBAPP/PFORMDIALOG, CARASLABDBAPP/FIELDCHANGE,
 %   CARASLABDBAPP/CONFIRMCHANGES, CARASLABDB/ADDSUBJECT,
@@ -59,7 +61,7 @@ function showSubjectEditor(obj, mode, subjectId)
     if isEdit
         if strlength(subjectId) == 0, return; end
         try
-            row = obj.Db.getSubjects(SubjectId = subjectId);
+            row = obj.Db.getSubjects(SubjectId=subjectId);
         catch ME
             uialert(obj.Fig, string(ME.message), "Load subject failed");
             return
@@ -126,9 +128,14 @@ function showSubjectEditor(obj, mode, subjectId)
     % Set by the accept hook, which does the write while the form is open.
     saved = "";                 % "" (nothing to write), "added" or "updated"
     savedId = subjectId;
+    reloadForm = false;         % someone else changed it: open the form again
 
     res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
     if ~res.OK, return; end
+    if reloadForm
+        obj.showSubjectEditor(mode, subjectId);
+        return
+    end
 
     if saved == ""
         obj.pStatus("No changes to save for subject " + savedId + ".");
@@ -161,6 +168,13 @@ function showSubjectEditor(obj, mode, subjectId)
             if ~CarasLabDBApp.confirmChanges(formFig, "Subject " + accId + ".", accChanges)
                 return
             end
+            answer = CarasLabDBApp.checkUnchanged(formFig, "subject " + accId, row, ...
+                @() obj.Db.getSubjects(SubjectId=subjectId), accChanges, Show=@showValue);
+            if answer ~= "write"
+                reloadForm = (answer == "reload");
+                accepted = reloadForm;
+                return
+            end
             if ~isempty(accClear)
                 accArgs = [accArgs, {"Clear", accClear}];
             end
@@ -191,6 +205,13 @@ function showSubjectEditor(obj, mode, subjectId)
         savedId = accId;
         accepted = true;
     end
+
+    function v = showValue(col, v)
+        %SHOWVALUE A project by its name in a message.
+        if col == "project_id"
+            v = local_lookup(v, projects.Ids, projects.Choices);
+        end
+    end
 end
 
 % =============================================================================
@@ -203,10 +224,11 @@ function [args, subjId, clearCols, changes] = local_args(fields, values, isEdit,
     %   field is never written back, so it cannot be altered by the form's
     %   rendering of it. Emptying a field the database requires is an error
     %   that names the field. CHANGES lists what an edit alters, as shown to
-    %   the user: Label, Old and New (text; New is "(cleared)" for a clear).
+    %   the user: Label, Old and New (text; New is "(cleared)" for a clear),
+    %   and Col, the column written.
     args = {};
     clearCols = strings(1, 0);
-    changes = struct("Label", {}, "Old", {}, "New", {});
+    changes = struct("Label", {}, "Old", {}, "New", {}, "Col", {});
     subjId = subjectId;
     clearable = ["species_code","strain","genotype","source","date_of_birth","notes"];
     for i = 1:numel(fields)
@@ -238,7 +260,7 @@ function [args, subjId, clearCols, changes] = local_args(fields, values, isEdit,
         end
         if isEdit
             changes(end+1) = struct("Label", f.Label, ...
-                "Old", CarasLabDBApp.formatValue(f.Value), "New", newText); %#ok<AGROW>
+                "Old", CarasLabDBApp.formatValue(f.Value), "New", newText, "Col", f.Col); %#ok<AGROW>
         end
     end
 end

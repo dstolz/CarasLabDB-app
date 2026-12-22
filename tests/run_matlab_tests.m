@@ -1,9 +1,14 @@
-function run_matlab_tests()
+function run_matlab_tests(opts)
 %RUN_MATLAB_TESTS Run every test under tests/matlab and fail unless they pass.
 %
-%   The entry point of the "MATLAB tests" CI job, and usable by hand:
+%   The entry point of the "MATLAB tests" CI jobs, and usable by hand:
 %
 %       addpath("tests"); run_matlab_tests
+%       addpath("tests"); run_matlab_tests(Exclude="TagGuiTests")
+%
+%   Exclude= leaves out the named test classes (CI uses it for the GUI suite
+%   where it does not run); every other test file, a new one too, is run. A
+%   name that is no test file there is an error.
 %
 %   It puts the repository root, the client (the submodule
 %   external/CarasLabDB-client, through useLabClient) and the client's test
@@ -20,10 +25,31 @@ function run_matlab_tests()
 %   warns and leaves the file out): every *Tests.m file must contribute
 %   results.
 
+    arguments
+        opts.Exclude (1,:) string = strings(1, 0)
+    end
+
     here = fileparts(mfilename("fullpath"));
     setup_test_paths();
 
-    results = runtests(fullfile(here, "matlab"), "OutputDetail", "Detailed");
+    folder = fullfile(here, "matlab");
+    target = folder;
+    if ~isempty(opts.Exclude)
+        % The test files runtests would find in the folder, less the excluded.
+        listing = dir(fullfile(folder, "*.m"));
+        [~, classes] = fileparts(string({listing.name}));
+        classes = classes(~cellfun(@isempty, regexpi(cellstr(classes), '^test|tests?$', 'once')));
+        unknown = setdiff(opts.Exclude, classes);
+        if ~isempty(unknown)
+            error("run_matlab_tests:unknownClass", "No test file under %s is named %s.", ...
+                folder, strjoin(unknown, ", "));
+        end
+        classes = setdiff(classes, opts.Exclude, "stable");
+        target = cellstr(fullfile(folder, classes + ".m"));
+        fprintf("Not run here: %s\n", strjoin(opts.Exclude, ", "));
+    end
+
+    results = runtests(target, "OutputDetail", "Detailed");
     if isempty(results)
         error("run_matlab_tests:noTests", "No tests were found under %s.", fullfile(here, "matlab"));
     end
@@ -35,6 +61,9 @@ function run_matlab_tests()
     excluded = strings(1, 0);
     for k = 1:numel(files)
         [~, cls] = fileparts(files(k).name);
+        if ismember(string(cls), opts.Exclude)
+            continue
+        end
         if ~any(startsWith(names, cls + "/"))
             excluded(end+1) = string(cls); %#ok<AGROW>
         end

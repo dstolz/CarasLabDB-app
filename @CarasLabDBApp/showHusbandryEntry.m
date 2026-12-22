@@ -17,10 +17,17 @@ function showHusbandryEntry(obj)
 %        (71.9, never 71,9: CarasLabDBApp.parseNumber). Any unreadable cell
 %        stops the save and is named in an alert;
 %     2. shows a summary of exactly what will be written -- the date and
-%        time, the measure, and one line per animal -- and asks;
+%        time, the measure, and one line per animal -- with any husbandry
+%        weight an animal already has that day (for information), and asks;
 %     3. calls CarasLabDB.addHusbandryBatch once, which inserts all the
 %        husbandry events in one transaction: either every row is recorded
 %        or none is.
+%   When the batch raises an error, the database is asked which of the
+%   animals have a reading at that time and measure before anything is said
+%   (CarasLabDBApp.batchOutcome): the reply to a commit can be lost. The next
+%   Save asks again, and writes nothing more for a time that has readings
+%   until the person chooses to.
+%
 %   Nothing is written by typing in a cell, by Enter, or when a cell or box
 %   loses focus.
 %
@@ -85,6 +92,8 @@ function showHusbandryEntry(obj)
     busy = false;
     savedCount = 0;
     savedWhen = "";
+    % Saves that raised an error and are not known to have stored nothing.
+    attempts = struct("When", {}, "WhenText", {}, "Measure", {}, "Subjects", {});
 
     % ---- window ---------------------------------------------------------
     f = uifigure("Name", "Daily husbandry", ...
@@ -222,8 +231,14 @@ function showHusbandryEntry(obj)
             pending = local_parse(tbl.Data, subj);
             nPending = nnz(pending.Used);
             if nPending > 0
-                answer = uiconfirm(f, string(nPending) + " row(s) have entries that were " + ...
-                    "not saved. Discard them?", "Daily husbandry", ...
+                question = string(nPending) + " row(s) have entries that were " + ...
+                    "not saved. Discard them?";
+                if ~isempty(attempts)
+                    question = string(nPending) + " row(s) have entries. A save reported an error " + ...
+                        "and may have reached the database: look on the Events tab before " + ...
+                        "entering them again. Discard them?";
+                end
+                answer = uiconfirm(f, question, "Daily husbandry", ...
                     "Options", {'Discard', 'Keep editing'}, ...
                     "DefaultOption", 2, "CancelOption", 2, "Icon", "warning");
                 if ~strcmp(answer, 'Discard')
@@ -281,6 +296,15 @@ function showHusbandryEntry(obj)
             return
         end
 
+        % An earlier save that raised an error: nothing more is written until
+        % the database has said what it holds of it.
+        if ~isempty(attempts)
+            [rows, goOn] = settleAttempts(rows);
+            if ~goOn
+                return
+            end
+        end
+
         % One summary of exactly what will be written; nothing is written
         % until it is confirmed.
         whenText = string(when, "yyyy-MM-dd HH:mm");
@@ -292,6 +316,17 @@ function showHusbandryEntry(obj)
         question = question + newline + newline + ...
             strjoin(local_summary(subj, entries, rows, baseTxt), newline) + ...
             newline + newline + "All rows are written together, or none.";
+        try
+            already = CarasLabDBApp.sameDayWeightLines(readings(subj(rows), when, measure), ...
+                subj(rows(~isnan(entries.WeightG(rows)))));
+            if ~isempty(already)
+                question = question + newline + newline + "Already in the database (for information):" + ...
+                    newline + strjoin(already, newline);
+            end
+        catch
+            question = question + newline + newline + ...
+                "Whether weights are already recorded for that day could not be checked.";
+        end
         answer = uiconfirm(f, question, "Confirm daily husbandry", ...
             "Options", {'Save', 'Go back'}, ...
             "DefaultOption", 1, "CancelOption", 2, "Icon", "question");
@@ -301,14 +336,80 @@ function showHusbandryEntry(obj)
 
         batchTbl = local_batchTable(subj, entries, rows);
         try
+            % TODO: pass EventIds= (minted once per grid) as soon as the pinned
+            % client's addHusbandryBatch takes it; then a retry cannot write an
+            % event twice, whatever the look-up below finds.
             newIds = db.addHusbandryBatch(batchTbl, OccurredAt=when, Measure=measure);
         catch saveErr
-            uialert(f, "Nothing was saved: " + string(saveErr.message), "Save failed");
+            attempt = struct("When", when, "WhenText", whenText, "Measure", measure, ...
+                "Subjects", subj(rows));
+            outcome = CarasLabDBApp.batchOutcome(string(saveErr.message), attempt.Subjects, ...
+                storedFor(attempt));
+            if outcome.Kind ~= "notSaved"
+                attempts(end+1) = attempt;
+            end
+            uialert(f, outcome.Message, "Save failed");
             return
         end
         savedCount = max(numel(newIds), numel(rows));
         savedWhen = whenText;
         uiresume(f);
+    end
+
+    function R = readings(ids, when, measure)
+        %READINGS The husbandry events of the subjects IDS on the day of WHEN (one query).
+        R = local_readings(db, obj.pQualify("event_active"), obj.pQualify("husbandry_event"), ...
+            ids, when, measure);
+    end
+
+    function found = storedFor(attempt)
+        %STOREDFOR The subjects of an attempt with a reading at its time and
+        %   measure; [] when the database cannot be asked.
+        try
+            R = readings(attempt.Subjects, attempt.When, attempt.Measure);
+            found = R.subject_id(R.same_time & R.measure == attempt.Measure);
+        catch
+            found = [];
+        end
+    end
+
+    function [rows, goOn] = settleAttempts(rows)
+        %SETTLEATTEMPTS Look up the failed saves; what of ROWS may still be written.
+        %   GOON is false when nothing is to be written now.
+        goOn = false;
+        present = strings(0, 1);
+        keep = true(1, numel(attempts));
+        for a = 1:numel(attempts)
+            found = storedFor(attempts(a));
+            if ~isstring(found)
+                unknown = CarasLabDBApp.batchOutcome("", attempts(a).Subjects, found);
+                uialert(f, unknown.Message, "Not known whether it was saved");
+                return
+            end
+            keep(a) = ~isempty(found);
+            present = [present; found]; %#ok<AGROW>
+        end
+        attempts = attempts(keep);
+        if isempty(attempts)
+            goOn = true;                % the database holds nothing of them
+            return
+        end
+        outcome = CarasLabDBApp.batchOutcome("", subj(rows), present);
+        choice = uiconfirm(f, "The earlier save at " + ...
+            strjoin(unique([attempts.WhenText]), ", ") + " reported an error." + newline + newline + ...
+            outcome.Message, "Already recorded?", "Options", outcome.Options, ...
+            "DefaultOption", 3, "CancelOption", 3, "Icon", "warning");
+        switch choice
+            case 'Write the rest'
+                rows = rows(~ismember(subj(rows), outcome.Present));
+                goOn = true;
+            case {'Write all again', 'Write again'}
+                goOn = true;
+            case 'Close'
+                savedCount = numel(rows);
+                savedWhen = attempts(end).WhenText;
+                uiresume(f);
+        end
     end
 end
 
@@ -359,6 +460,34 @@ function base = local_baselines(db, viewRef, subj)
         base(found) = val(where(found));
     catch
         base = strings(numel(subj), 1);
+    end
+end
+
+function R = local_readings(db, eventRef, detailRef, ids, when, measure)
+    %LOCAL_READINGS The husbandry events of subjects IDS on the day of WHEN.
+    %   One row per event: subject_id, at_time (HH:mm, the session's zone),
+    %   measure, weight_text (as stored; missing when none) and same_time
+    %   (occurred at exactly WHEN). EVENTREF and DETAILREF are
+    %   schema-qualified, internal. Raises when the database cannot be asked.
+    quoted = strings(1, numel(ids));
+    for i = 1:numel(ids)
+        quoted(i) = CarasLabDB.sqlLiteral(ids(i));
+    end
+    day = dateshift(when, "start", "day");
+    Q = db.runQuery("SELECT e.subject_id, to_char(e.occurred_at, 'HH24:MI') AS at_time," + ...
+        " h.measure, h.weight_g::text AS weight_text," + ...
+        " CASE WHEN e.occurred_at = " + CarasLabDB.sqlLiteral(when) + " THEN 1 ELSE 0 END AS same_time" + ...
+        " FROM " + eventRef + " e JOIN " + detailRef + " h ON h.event_id = e.event_id" + ...
+        " WHERE e.subject_id IN (" + strjoin(quoted, ", ") + ")" + ...
+        " AND e.occurred_at >= " + CarasLabDB.sqlLiteral(day) + ...
+        " AND e.occurred_at < " + CarasLabDB.sqlLiteral(dateshift(when, "start", "day", "next")) + ...
+        " ORDER BY e.subject_id, e.occurred_at, e.event_id;");
+    R = table(strings(0, 1), strings(0, 1), strings(0, 1), strings(0, 1), false(0, 1), ...
+        'VariableNames', {'subject_id', 'at_time', 'measure', 'weight_text', 'same_time'});
+    if height(Q) > 0
+        R = table(local_text(Q.subject_id), local_text(Q.at_time), local_text(Q.measure), ...
+            local_text(Q.weight_text), local_num(Q.same_time) == 1, ...
+            'VariableNames', R.Properties.VariableNames);
     end
 end
 

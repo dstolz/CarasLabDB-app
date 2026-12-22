@@ -728,6 +728,25 @@ function showScanDirectoriesDialog(obj)
                     setMessage("Nothing changed: nothing was written.", false);
                     return
                 end
+                [changed, loadedRow] = local_written(args, orig);
+                answer = CarasLabDBApp.checkUnchanged(f, "directory " + string(editingId), ...
+                    loadedRow, @() struct2table(local_dirs( ...
+                        db.getScanDirectories(ScanDirectoryId=editingId))), changed);
+                if answer ~= "write"
+                    busy = false;
+                    if answer == "reload"
+                        id = editingId;
+                        reloadList(id);
+                        k = find(dirs.Id == id, 1);
+                        if isempty(k)
+                            clearForm();
+                        else
+                            loadRow(k);
+                        end
+                    end
+                    setMessage("Nothing was written.", true);
+                    return
+                end
                 db.updateScanDirectory(editingId, args{:});
                 savedId = editingId;
                 done = "Saved directory " + string(savedId) + ".";
@@ -980,6 +999,39 @@ function args = local_changes(v, was)
     if ~isempty(clearCols)
         args = [args, {"Clear", clearCols}];
     end
+end
+
+function [changed, loadedRow] = local_written(args, orig)
+    %LOCAL_WRITTEN The fields an update of LOCAL_CHANGES writes, and the row loaded.
+    %   CHANGED names them as LOCAL_DIRS does (with the form's labels);
+    %   LOADEDROW is the stored values the form was filled from, as a table.
+    keys = ["StorageRootId", "RelativePath", "Layout", "TimeZone", "ScanIntervalMin", ...
+        "MinAgeMin", "Mode", "WindowStart", "WindowEnd", "Rig", "PairWith", "Notes"];
+    cols = ["RootId", "Path", "Layout", "TimeZone", "IntervalMin", ...
+        "AgeMin", "Mode", "Start", "End", "Rig", "PairWith", "Notes"];
+    names = ["Root", "Path", "Layout", "Time zone", "Interval (minutes)", ...
+        "Minimum age (minutes)", "Mode", "Hours from", "Hours to", "Rig", "Pair with", "Notes"];
+    written = strings(1, 0);
+    for i = 1:2:numel(args)
+        if string(args{i}) ~= "Clear"
+            written(end+1) = string(args{i}); %#ok<AGROW>
+            continue
+        end
+        for c = reshape(string(args{i+1}), 1, [])
+            switch c
+                case "window",    written = [written, "WindowStart", "WindowEnd"]; %#ok<AGROW>
+                case "rig",       written(end+1) = "Rig"; %#ok<AGROW>
+                case "pair_with", written(end+1) = "PairWith"; %#ok<AGROW>
+                otherwise,        written(end+1) = "Notes"; %#ok<AGROW>
+            end
+        end
+    end
+    changed = struct("Label", {}, "Col", {});
+    for w = written
+        k = find(keys == w, 1);
+        changed(end+1) = struct("Label", names(k), "Col", cols(k)); %#ok<AGROW>
+    end
+    loadedRow = struct2table(orig);
 end
 
 function [v, problems] = local_parseForm(raw, units, unitMin)

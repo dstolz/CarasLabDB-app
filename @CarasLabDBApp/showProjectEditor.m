@@ -37,6 +37,9 @@ function showProjectEditor(obj, mode, projectId)
 %                confirmation (removeProjectMember / removeProjectArtifact).
 %                The document a link points at is not touched.
 %
+%   An edit that was confirmed is written only if what it writes still holds
+%   what the window showed (CarasLabDBApp.checkUnchanged).
+%
 %   Nothing is written by typing, by Enter in a text box or when a box loses
 %   focus. A new project has no people or links until its details are saved;
 %   the window then stays open for them. Open (Ctrl+O) shows a link in the
@@ -80,6 +83,7 @@ function showProjectEditor(obj, mode, projectId)
     % ---- state shared with the nested callbacks ---------------------------
     NONE     = "-";                     % picker entry "nothing chosen" (never an id)
     specs    = local_specs();           % the details; Value = what the database holds
+    detailsRow = table();               % the project's row the boxes were filled from
     people   = local_noPeople();        % every person: Id, Name, Active
     members  = local_noMembers();       % the project's people: Id, Name, Role, Since
     links    = local_noLinks();         % the project's links
@@ -343,7 +347,7 @@ function showProjectEditor(obj, mode, projectId)
         %   The people and the link boxes are left as they are.
         ok = false;
         try
-            R = db.getProjects(ProjectId = pid);
+            R = db.getProjects(ProjectId=pid);
         catch loadErr
             uialert(f, string(loadErr.message), "Load project failed");
             return
@@ -353,6 +357,7 @@ function showProjectEditor(obj, mode, projectId)
             return
         end
         specs = local_fill(specs, R);
+        detailsRow = R;
         showDetails();
         f.Name = "Project · " + string(local_value(specs, "Name"));
         header.Text = char(CarasLabDBApp.describeRow(db, "project", pid));
@@ -395,7 +400,7 @@ function showProjectEditor(obj, mode, projectId)
         vals = readDetails();
         args = {};
         clearCols = strings(1, 0);
-        changes = struct("Label", {}, "Old", {}, "New", {});
+        changes = struct("Label", {}, "Old", {}, "New", {}, "Col", {});
         for i = 1:numel(specs)
             sp = specs(i);
             raw = vals.(char(sp.Key));
@@ -415,7 +420,7 @@ function showProjectEditor(obj, mode, projectId)
             end
             if isEdit
                 changes(end+1) = struct("Label", sp.Label, ...
-                    "Old", CarasLabDBApp.formatValue(sp.Value), "New", newText); %#ok<AGROW>
+                    "Old", CarasLabDBApp.formatValue(sp.Value), "New", newText, "Col", sp.Col); %#ok<AGROW>
             end
         end
     end
@@ -486,6 +491,14 @@ function showProjectEditor(obj, mode, projectId)
         end
         % Nothing is written until this is confirmed.
         if ~CarasLabDBApp.confirmChanges(f, "Project " + string(local_value(specs, "Name")) + ".", changes)
+            return
+        end
+        answer = CarasLabDBApp.checkUnchanged(f, "the project", detailsRow, ...
+            @() db.getProjects(ProjectId=pid), changes);
+        if answer ~= "write"
+            if answer == "reload"
+                reloadDetails();
+            end
             return
         end
         if ~isempty(clearCols)
@@ -596,6 +609,15 @@ function showProjectEditor(obj, mode, projectId)
             change = struct("Label", "Role", "Old", CarasLabDBApp.formatValue(was), "New", newText);
             if ~CarasLabDBApp.confirmChanges(f, who + " on project " + ...
                     string(local_value(specs, "Name")) + ".", change)
+                return
+            end
+            change.Col = "role";
+            answer = CarasLabDBApp.checkUnchanged(f, who + "'s role", ...
+                table(was, 'VariableNames', {'role'}), @() local_roleRow(db, pid, person), change);
+            if answer ~= "write"
+                if answer == "reload"
+                    reloadMembers(person);
+                end
                 return
             end
             try
@@ -801,6 +823,16 @@ function showProjectEditor(obj, mode, projectId)
         end
         if ~CarasLabDBApp.confirmChanges(f, "Link """ + links.Title(k) + """ of project " + ...
                 string(local_value(specs, "Name")) + ".", changes)
+            return
+        end
+        answer = CarasLabDBApp.checkUnchanged(f, "the link", ...
+            struct2table(structfun(@(c) c(k), links, "UniformOutput", false)), ...
+            @() struct2table(local_links(db.getProjectArtifacts(ProjectArtifactId=linkId))), ...
+            local_writtenLinkCols(updArgs, clearCols));
+        if answer ~= "write"
+            if answer == "reload"
+                reloadLinks(linkId);
+            end
             return
         end
         if ~isempty(clearCols)
@@ -1245,6 +1277,32 @@ function [args, clearCols, changes] = local_linkChanges(L, links, k, roots)
             changes(end+1) = struct("Label", "Description", "Old", fmt(links.Desc(k)), "New", fmt(L.Desc));
         end
     end
+end
+
+function changed = local_writtenLinkCols(args, clearCols)
+    %LOCAL_WRITTENLINKCOLS The fields of LOCAL_LINKS that an update writes, with their names.
+    %   ARGS and CLEARCOLS as LOCAL_LINKCHANGES gives them.
+    keys  = ["Title", "Kind", "Uri", "StorageRootId", "RelativePath", "Description", ...
+             "uri", "storage_root_id", "relative_path", "description"];
+    cols  = ["Title", "Kind", "Uri", "Root", "Path", "Desc", "Uri", "Root", "Path", "Desc"];
+    names = ["Title", "Kind", "Link", "Storage root", "Path", "Description", ...
+             "Link", "Storage root", "Path", "Description"];
+    written = reshape([string(args(1:2:end)), clearCols], 1, []);
+    changed = struct("Label", {}, "Col", {});
+    for w = written
+        k = find(keys == w, 1);
+        changed(end+1) = struct("Label", names(k), "Col", cols(k)); %#ok<AGROW>
+    end
+end
+
+function T = local_roleRow(db, pid, person)
+    %LOCAL_ROLEROW The person's role on the project now (no row when not on it).
+    M = db.getProjectMembers(ProjectId = pid, PersonId = person);
+    role = strings(0, 1);
+    if height(M) > 0
+        role = local_blank(local_text(M.role));
+    end
+    T = table(role, 'VariableNames', {'role'});
 end
 
 % =============================================================================

@@ -17,7 +17,9 @@ function showSessionEditor(obj, mode, sessionId)
 %
 %   The entries are checked, confirmed and written while the form is still
 %   open (pFormDialog's accept hook), so a value refused here or by the
-%   database does not lose what was typed.
+%   database does not lose what was typed. A confirmed edit is written only
+%   if the fields to be written still hold what the form was loaded with
+%   (CarasLabDBApp.checkUnchanged).
 %
 %   See also CARASLABDBAPP/PFORMDIALOG, CARASLABDBAPP/FIELDCHANGE,
 %   CARASLABDBAPP/CONFIRMCHANGES, CARASLABDB/ADDSESSION,
@@ -42,7 +44,7 @@ function showSessionEditor(obj, mode, sessionId)
     if isEdit
         if strlength(sessionId) == 0, return; end
         try
-            row = obj.Db.getSessions(SessionId = sessionId);
+            row = obj.Db.getSessions(SessionId=sessionId);
         catch ME
             uialert(obj.Fig, string(ME.message), "Load session failed");
             return
@@ -85,9 +87,14 @@ function showSessionEditor(obj, mode, sessionId)
     % Set by the accept hook, which does the write while the form is open.
     saved = "";                 % "" (nothing to write), "added" or "updated"
     savedId = sessionId;
+    reloadForm = false;         % someone else changed it: open the form again
 
     res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
     if ~res.OK, return; end
+    if reloadForm
+        obj.showSessionEditor(mode, sessionId);
+        return
+    end
 
     if saved == ""
         obj.pStatus("No changes to save for session " + savedId + ".");
@@ -117,6 +124,13 @@ function showSessionEditor(obj, mode, sessionId)
             end
             % Nothing is written until this is confirmed.
             if ~CarasLabDBApp.confirmChanges(formFig, headerText + ".", accChanges)
+                return
+            end
+            answer = CarasLabDBApp.checkUnchanged(formFig, "session " + sessionId, row, ...
+                @() obj.Db.getSessions(SessionId=sessionId), accChanges);
+            if answer ~= "write"
+                reloadForm = (answer == "reload");
+                accepted = reloadForm;
                 return
             end
             if ~isempty(accClear)
@@ -156,10 +170,10 @@ function [args, clearCols, changes] = local_args(fields, values, isEdit)
     %   field is never written back. Emptying a field the database requires
     %   is an error that names the field. CHANGES lists what an edit alters,
     %   as shown to the user: Label, Old and New (text; New is "(cleared)"
-    %   for a clear).
+    %   for a clear; Col is the column written).
     args = {};
     clearCols = strings(1, 0);
-    changes = struct("Label", {}, "Old", {}, "New", {});
+    changes = struct("Label", {}, "Old", {}, "New", {}, "Col", {});
     clearable = ["started_at","ended_at","rig","notes"];
     for i = 1:numel(fields)
         f = fields(i);
@@ -183,7 +197,7 @@ function [args, clearCols, changes] = local_args(fields, values, isEdit)
         end
         if isEdit
             changes(end+1) = struct("Label", f.Label, ...
-                "Old", CarasLabDBApp.formatValue(f.Value), "New", newText); %#ok<AGROW>
+                "Old", CarasLabDBApp.formatValue(f.Value), "New", newText, "Col", f.Col); %#ok<AGROW>
         end
     end
 end

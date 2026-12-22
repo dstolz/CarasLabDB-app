@@ -72,8 +72,11 @@ each with a version of its own.
   registers no tool with `labclient.Sync` and writes nothing to the client's
   outbox. It reads the computer's client settings and storage roots
   (`labclient.Settings`, `labclient.Roots`) only to find a mounted file.
-- Tests are run on Windows 11; no other platform is added unasked (CI runs the
-  Linux MATLAB job and the Octave syntax check only).
+- Tests are run on Windows 11; no other platform is added unasked. CI runs the
+  Octave syntax check, the MATLAB tests on Linux and the database-free ones on
+  Windows too. `TagGuiTests` runs on R2025a for a pull request and on all three
+  releases for a push to `main`. CI takes the server's schema from the server
+  branch named like the branch under test when there is one.
 - The SDK is used only as the submodule `external/matlab-ai-agent-sdk`. Never
   edit inside it; its pin moves by a commit of its own here, after
   `ChatTests` pass with the new commit (its APIs may change between commits).
@@ -198,6 +201,22 @@ schema.
   reports bytes read per chunk, and a file not read whole to the size it had
   when the read began is `CarasLabDB:fileReadIncomplete`. Ctrl+? lists the shortcuts. Its settings persist
   through `getpref`/`setpref` (`loadPrefs`/`savePrefs`).
+- **A failed save and another person's change.** An error does not mean that
+  nothing was stored. The event editor mints the event's id once per form
+  (`EventId=`; a correction passes it in `EventOverrides.event_id`), asks the
+  database for that id before saying anything, and says "Nothing was saved"
+  only when it is not there (`CarasLabDBApp.saveOutcome`). The husbandry grid,
+  whose batch takes no ids yet, looks up the readings at that time and
+  measure and writes nothing more until the database has answered and the
+  person has chosen (`batchOutcome`); its confirmation lists the husbandry
+  weights already recorded that day, as information. Every edit in place
+  (subject, session, colony records and approved numbers, a project's
+  details, roles and links, scan directories) reads the row again after the
+  confirmation and writes nothing when a column about to be written no
+  longer holds what the form was loaded with (`checkUnchanged`,
+  `rowConflicts`). That is not a lock: a change between that read and the
+  write is still overwritten until the client's `update*` methods take the
+  expected values.
 - **The colony** (database-design.md §3.11): the browse tabs Protocols
   (with `is_expired`, read through `lab.fn_protocol_expired`), Assignments
   (`protocol_assignment_current`, or `protocol_assignment_history` when
@@ -297,7 +316,8 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
 
 ## Running things
 
-- **MATLAB tests**: `addpath("tests"); run_matlab_tests`, or, on Windows,
+- **MATLAB tests**: `addpath("tests"); run_matlab_tests`
+  (`Exclude="TagGuiTests"` leaves a class out), or, on Windows,
   `tests\Run-MatlabTests.ps1 [-Admin <login>] [-PrefDir <folder>] [Class[/methodPattern] ...]`:
   MATLAB then runs on a desktop that is never shown (`-Visible` to watch), with
   its own preferences folder, a log, a timeout, and exit 3 with an `ACTION
