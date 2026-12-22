@@ -22,11 +22,16 @@ function showHusbandryEntry(obj)
 %     3. calls CarasLabDB.addHusbandryBatch once, which inserts all the
 %        husbandry events in one transaction: either every row is recorded
 %        or none is.
-%   When the batch raises an error, the database is asked which of the
-%   animals have a reading at that time and measure before anything is said
-%   (CarasLabDBApp.batchOutcome): the reply to a commit can be lost. The next
-%   Save asks again, and writes nothing more for a time that has readings
-%   until the person chooses to.
+%   Saving is safe to repeat. Each row of the grid has one event id, minted
+%   when the window opens, and every save sends the whole grid with those ids
+%   (EventIds=, blank rows too), so a sheet whose answer was lost is stored
+%   once however often Save is pressed. After an error the person is told
+%   that, with what the database holds of the sheet
+%   (CarasLabDBApp.batchOutcome). When the database holds the sheet and the
+%   screen differs from it (CarasLabDB:idConflict) nothing is written, and
+%   the two are shown against each other (CarasLabDBApp.batchConflict): a
+%   stored reading is corrected in the event editor, and only readings that
+%   are not stored may be saved from here, once the person says so.
 %
 %   Nothing is written by typing in a cell, by Enter, or when a cell or box
 %   loses focus.
@@ -91,9 +96,13 @@ function showHusbandryEntry(obj)
     % State shared with the nested callbacks.
     busy = false;
     savedCount = 0;
-    savedWhen = "";
-    % Saves that raised an error and are not known to have stored nothing.
-    attempts = struct("When", {}, "WhenText", {}, "Measure", {}, "Subjects", {});
+    savedText = "";
+    sent = false;                   % a save raised an error: it may have stored the sheet
+    % One event id per row, whatever is typed in it later.
+    rowIds = strings(nSubj, 1);
+    for k = 1:nSubj
+        rowIds(k) = labclient.Bundles.newId();
+    end
 
     % ---- window ---------------------------------------------------------
     f = uifigure("Name", "Daily husbandry", ...
@@ -163,7 +172,7 @@ function showHusbandryEntry(obj)
     uiwait(f);
     if isvalid(f), delete(f); end
     if savedCount > 0
-        obj.pStatus("Recorded " + string(savedCount) + " husbandry event(s) at " + savedWhen + ".");
+        obj.pStatus(savedText);
         obj.refreshActiveTab();
     end
     return
@@ -230,13 +239,13 @@ function showHusbandryEntry(obj)
             end
             pending = local_parse(tbl.Data, subj);
             nPending = nnz(pending.Used);
-            if nPending > 0
+            if nPending > 0 || sent
                 question = string(nPending) + " row(s) have entries that were " + ...
                     "not saved. Discard them?";
-                if ~isempty(attempts)
-                    question = string(nPending) + " row(s) have entries. A save reported an error " + ...
-                        "and may have reached the database: look on the Events tab before " + ...
-                        "entering them again. Discard them?";
+                if sent
+                    question = "An earlier save of this sheet reported an error and may have reached " + ...
+                        "the database: look on the Events tab before entering these readings " + ...
+                        "again. Discard what is on the screen?";
                 end
                 answer = uiconfirm(f, question, "Daily husbandry", ...
                     "Options", {'Discard', 'Keep editing'}, ...
@@ -296,15 +305,6 @@ function showHusbandryEntry(obj)
             return
         end
 
-        % An earlier save that raised an error: nothing more is written until
-        % the database has said what it holds of it.
-        if ~isempty(attempts)
-            [rows, goOn] = settleAttempts(rows);
-            if ~goOn
-                return
-            end
-        end
-
         % One summary of exactly what will be written; nothing is written
         % until it is confirmed.
         whenText = string(when, "yyyy-MM-dd HH:mm");
@@ -316,6 +316,10 @@ function showHusbandryEntry(obj)
         question = question + newline + newline + ...
             strjoin(local_summary(subj, entries, rows, baseTxt), newline) + ...
             newline + newline + "All rows are written together, or none.";
+        if sent
+            question = question + newline + newline + "An earlier save of this sheet reported an " + ...
+                "error. A reading that it stored is not written again.";
+        end
         try
             already = CarasLabDBApp.sameDayWeightLines(readings(subj(rows), when, measure), ...
                 subj(rows(~isnan(entries.WeightG(rows)))));
@@ -334,82 +338,80 @@ function showHusbandryEntry(obj)
             return
         end
 
-        batchTbl = local_batchTable(subj, entries, rows);
+        writeSheet(1:nSubj, entries, when, measure);
+    end
+
+    function writeSheet(gridRows, entries, when, measure)
+        %WRITESHEET Send the rows GRIDROWS of the grid under their ids.
+        %   A save sends all of them, blank ones too: the client then
+        %   refuses a sheet in which a row that is stored is blank now.
+        batchTbl = local_batchTable(subj, entries, gridRows);
         try
-            % TODO: pass EventIds= (minted once per grid) as soon as the pinned
-            % client's addHusbandryBatch takes it; then a retry cannot write an
-            % event twice, whatever the look-up below finds.
-            newIds = db.addHusbandryBatch(batchTbl, OccurredAt=when, Measure=measure);
+            db.addHusbandryBatch(batchTbl, OccurredAt=when, Measure=measure, ...
+                EventIds=rowIds(gridRows));
         catch saveErr
-            attempt = struct("When", when, "WhenText", whenText, "Measure", measure, ...
-                "Subjects", subj(rows));
-            outcome = CarasLabDBApp.batchOutcome(string(saveErr.message), attempt.Subjects, ...
-                storedFor(attempt));
-            if outcome.Kind ~= "notSaved"
-                attempts(end+1) = attempt;
+            sent = true;
+            if string(saveErr.identifier) == "CarasLabDB:idConflict"
+                settleConflict(entries, when, measure);
+                return
             end
-            uialert(f, outcome.Message, "Save failed");
+            stored = storedSheet(when);
+            found = [];
+            if istable(stored)
+                found = subj(stored.row);
+            end
+            outcome = CarasLabDBApp.batchOutcome(string(saveErr.message), found);
+            uialert(f, outcome.Message, "Save reported an error");
             return
         end
-        savedCount = max(numel(newIds), numel(rows));
-        savedWhen = whenText;
+        savedCount = nnz(entries.Used(gridRows));
+        savedText = "Recorded " + string(savedCount) + " husbandry event(s) at " + ...
+            string(when, "yyyy-MM-dd HH:mm") + ".";
         uiresume(f);
+    end
+
+    function settleConflict(entries, when, measure)
+        %SETTLECONFLICT The sheet is stored and differs from the screen: show both, and ask.
+        stored = storedSheet(when);
+        typed = local_typed(subj, entries, when, measure);
+        outcome = CarasLabDBApp.batchConflict(typed, stored);
+        if isempty(outcome.Options)
+            uialert(f, outcome.Message, "Already recorded");
+            return
+        end
+        nOptions = numel(outcome.Options);          % the last one is 'Keep editing'
+        choice = uiconfirm(f, outcome.Message, "Already recorded", ...
+            "Options", outcome.Options, ...
+            "DefaultOption", nOptions, "CancelOption", nOptions, "Icon", "warning");
+        switch choice
+            case 'Save those not stored'
+                % Under the ids of their rows, which the database does not
+                % hold: new ids could store a reading twice after a lost
+                % answer. The next full save compares the whole sheet again.
+                writeSheet(outcome.NewRows, entries, when, measure);
+            case 'Close'
+                savedCount = height(stored);
+                savedText = "The database holds " + string(savedCount) + ...
+                    " husbandry event(s) of the sheet, saved earlier. Nothing more was written.";
+                uiresume(f);
+        end
+    end
+
+    function stored = storedSheet(when)
+        %STOREDSHEET The events stored under the grid's ids; [] when the
+        %   database cannot be asked.
+        try
+            stored = local_storedSheet(db, obj.pQualify("event_version"), ...
+                obj.pQualify("husbandry_event"), rowIds, when);
+        catch
+            stored = [];
+        end
     end
 
     function R = readings(ids, when, measure)
         %READINGS The husbandry events of the subjects IDS on the day of WHEN (one query).
         R = local_readings(db, obj.pQualify("event_active"), obj.pQualify("husbandry_event"), ...
             ids, when, measure);
-    end
-
-    function found = storedFor(attempt)
-        %STOREDFOR The subjects of an attempt with a reading at its time and
-        %   measure; [] when the database cannot be asked.
-        try
-            R = readings(attempt.Subjects, attempt.When, attempt.Measure);
-            found = R.subject_id(R.same_time & R.measure == attempt.Measure);
-        catch
-            found = [];
-        end
-    end
-
-    function [rows, goOn] = settleAttempts(rows)
-        %SETTLEATTEMPTS Look up the failed saves; what of ROWS may still be written.
-        %   GOON is false when nothing is to be written now.
-        goOn = false;
-        present = strings(0, 1);
-        keep = true(1, numel(attempts));
-        for a = 1:numel(attempts)
-            found = storedFor(attempts(a));
-            if ~isstring(found)
-                unknown = CarasLabDBApp.batchOutcome("", attempts(a).Subjects, found);
-                uialert(f, unknown.Message, "Not known whether it was saved");
-                return
-            end
-            keep(a) = ~isempty(found);
-            present = [present; found]; %#ok<AGROW>
-        end
-        attempts = attempts(keep);
-        if isempty(attempts)
-            goOn = true;                % the database holds nothing of them
-            return
-        end
-        outcome = CarasLabDBApp.batchOutcome("", subj(rows), present);
-        choice = uiconfirm(f, "The earlier save at " + ...
-            strjoin(unique([attempts.WhenText]), ", ") + " reported an error." + newline + newline + ...
-            outcome.Message, "Already recorded?", "Options", outcome.Options, ...
-            "DefaultOption", 3, "CancelOption", 3, "Icon", "warning");
-        switch choice
-            case 'Write the rest'
-                rows = rows(~ismember(subj(rows), outcome.Present));
-                goOn = true;
-            case {'Write all again', 'Write again'}
-                goOn = true;
-            case 'Close'
-                savedCount = numel(rows);
-                savedWhen = attempts(end).WhenText;
-                uiresume(f);
-        end
     end
 end
 
@@ -489,6 +491,50 @@ function R = local_readings(db, eventRef, detailRef, ids, when, measure)
             local_text(Q.weight_text), local_num(Q.same_time) == 1, ...
             'VariableNames', R.Properties.VariableNames);
     end
+end
+
+function R = local_storedSheet(db, versionRef, detailRef, rowIds, when)
+    %LOCAL_STOREDSHEET The husbandry events with the ids ROWIDS, every version.
+    %   One row per event, with the columns CarasLabDBApp.batchConflict takes:
+    %   row (its place in ROWIDS), at_text (the session's zone), same_time
+    %   (occurred at exactly WHEN), the values as stored, and state.
+    %   VERSIONREF and DETAILREF are schema-qualified, internal. Raises when
+    %   the database cannot be asked.
+    quoted = strings(1, numel(rowIds));
+    for i = 1:numel(rowIds)
+        quoted(i) = CarasLabDB.sqlLiteral(rowIds(i));
+    end
+    Q = db.runQuery("SELECT e.event_id::text AS event_id," + ...
+        " to_char(e.occurred_at, 'YYYY-MM-DD HH24:MI:SS') AS at_text," + ...
+        " CASE WHEN e.occurred_at = " + CarasLabDB.sqlLiteral(when) + " THEN 1 ELSE 0 END AS same_time," + ...
+        " h.measure, h.weight_g::text AS weight_text, h.water_ml::text AS water_text," + ...
+        " h.health_status, e.notes," + ...
+        " CASE WHEN e.superseded_by IS NOT NULL THEN 'corrected since'" + ...
+        " WHEN e.is_retracted THEN 'retracted since' ELSE '' END AS state" + ...
+        " FROM " + versionRef + " e JOIN " + detailRef + " h ON h.event_id = e.event_id" + ...
+        " WHERE e.event_id IN (" + strjoin(quoted, ", ") + ");");
+    names = {'row', 'at_text', 'same_time', 'measure', 'weight_text', 'water_text', ...
+        'health_status', 'notes', 'state'};
+    if height(Q) == 0
+        none = strings(0, 1);
+        R = table(zeros(0, 1), none, false(0, 1), none, none, none, none, none, none, ...
+            'VariableNames', names);
+        return
+    end
+    [~, row] = ismember(lower(local_text(Q.event_id)), rowIds);
+    R = table(row, local_text(Q.at_text), local_num(Q.same_time) == 1, local_text(Q.measure), ...
+        local_text(Q.weight_text), local_text(Q.water_text), local_text(Q.health_status), ...
+        local_text(Q.notes), local_text(Q.state), 'VariableNames', names);
+    R = sortrows(R, "row");
+end
+
+function T = local_typed(subj, entries, when, measure)
+    %LOCAL_TYPED The grid as CarasLabDBApp.batchConflict takes it, one row per subject.
+    n = numel(subj);
+    T = table(reshape(subj, [], 1), repmat(string(when, "yyyy-MM-dd HH:mm:ss"), n, 1), ...
+        repmat(measure, n, 1), local_numCol(entries.WeightG), local_numCol(entries.WaterMl), ...
+        entries.Health, entries.Notes, 'VariableNames', {'subject_id', 'at_text', 'measure', ...
+        'weight_text', 'water_text', 'health_status', 'notes'});
 end
 
 function [entries, problems, badCells] = local_parse(cells, subj)
