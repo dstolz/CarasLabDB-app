@@ -29,6 +29,11 @@ function showEventEditor(obj, mode, eventType, eventId)
 %   open (pFormDialog's accept hook), so a value refused here or by the
 %   database does not lose what was typed.
 %
+%   The id of the event to be written is minted once, when the form opens,
+%   and every attempt uses it, so one form cannot record it twice. When
+%   writing raises an error the database is asked for that id before anything
+%   is said (CarasLabDBApp.saveOutcome): the reply to a commit can be lost.
+%
 %   See also CARASLABDBAPP/PFORMDIALOG, CARASLABDBAPP/FIELDCHANGE,
 %   CARASLABDBAPP/CONFIRMCHANGES, CARASLABDB/SUPERSEDEEVENT.
 
@@ -50,6 +55,10 @@ function showEventEditor(obj, mode, eventType, eventId)
     headerText = "";
     retracted = false;
     savedId = "";               % id of the event the hook inserted ("" if none)
+    newId = labclient.Bundles.newId();  % of the event this form writes, on every attempt
+    unanswered = false;         % an attempt is not known to be stored or not
+    lastError = "";             % ... and its error
+    savedNote = "";             % told after the form closed: saved despite an error
 
     if mode == "add"
         % Step 1: choose the event type.
@@ -68,10 +77,14 @@ function showEventEditor(obj, mode, eventType, eventId)
         fields(idx).Value = datetime("now", "TimeZone", "local");
 
         res = CarasLabDBApp.pFormDialog("Add " + eventType + " event", fields, "", @acceptNew);
-        if ~res.OK, return; end
+        if ~res.OK
+            warnUnanswered();
+            return
+        end
 
         obj.pStatus("Added " + eventType + " event " + savedId);
         obj.refreshActiveTab();
+        tellSaved();
 
     elseif mode == "supersede"
         if strlength(eventId) == 0
@@ -124,7 +137,10 @@ function showEventEditor(obj, mode, eventType, eventId)
         end
         res = CarasLabDBApp.pFormDialog("Supersede " + eventType + " event (correction)", ...
             fields, headerText, @acceptCorrection);
-        if ~res.OK, return; end
+        if ~res.OK
+            warnUnanswered();
+            return
+        end
 
         if savedId == ""
             % supersedeEvent inserts a correction even when nothing differs,
@@ -136,6 +152,7 @@ function showEventEditor(obj, mode, eventType, eventId)
         end
         obj.pStatus("Superseded " + eventId + " → " + savedId + " (original retained)");
         obj.refreshActiveTab();
+        tellSaved();
     end
 
     % ---- nested: pFormDialog's accept hooks ---------------------------------
@@ -146,6 +163,10 @@ function showEventEditor(obj, mode, eventType, eventId)
     function accepted = acceptNew(formValues, formFig)
         %ACCEPTNEW Check the entries of an "add" form and insert the event.
         accepted = false;
+        if unanswered
+            [accepted, goOn] = settle(formFig, lastError, "Add event failed", true);
+            if ~goOn, return; end
+        end
         accArgs = local_addArgs(fields, formValues);
         if ~any(string(accArgs(1:2:end)) == "OccurredAt")
             uialert(formFig, "Occurred at is required.", "Add event");
@@ -153,9 +174,9 @@ function showEventEditor(obj, mode, eventType, eventId)
         end
         methodName = "add" + local_cap(eventType) + "Event";
         try
-            savedId = string(feval(char(methodName), obj.Db, accArgs{:}));
+            savedId = string(feval(char(methodName), obj.Db, accArgs{:}, "EventId", newId));
         catch accErr
-            uialert(formFig, string(accErr.message), "Add event failed");
+            accepted = settle(formFig, string(accErr.message), "Add event failed", false);
             return
         end
         accepted = true;
@@ -164,6 +185,12 @@ function showEventEditor(obj, mode, eventType, eventId)
     function accepted = acceptCorrection(formValues, formFig)
         %ACCEPTCORRECTION Show what a correction changes, then insert it.
         accepted = false;
+        % Asked before anything else: a form changed back to "untouched" must
+        % not report that nothing was written.
+        if unanswered
+            [accepted, goOn] = settle(formFig, lastError, "Supersede failed", true);
+            if ~goOn, return; end
+        end
         [accOcc, accEventOv, accDetailOv, accChanges] = ...
             local_overrides(fields, formValues, eventType);
 
@@ -197,6 +224,7 @@ function showEventEditor(obj, mode, eventType, eventId)
             end
         end
 
+        accEventOv.event_id = newId;
         accOpts = {"EventOverrides", accEventOv, "DetailOverrides", accDetailOv};
         if ~isnat(accOcc)
             accOpts = [{"OccurredAt", accOcc}, accOpts];
@@ -204,10 +232,51 @@ function showEventEditor(obj, mode, eventType, eventId)
         try
             savedId = string(obj.Db.supersedeEvent(eventId, accOpts{:}));
         catch accErr
-            uialert(formFig, string(accErr.message), "Supersede failed");
+            accepted = settle(formFig, string(accErr.message), "Supersede failed", false);
             return
         end
         accepted = true;
+    end
+
+    function [accepted, goOn] = settle(formFig, errorText, failTitle, beforeWrite)
+        %SETTLE Ask whether event newId is stored, and say what follows.
+        %   ACCEPTED is true when it is (the form closes). GOON is true when
+        %   it is not: asked BEFOREWRITE, the save then goes on with the same
+        %   id, without a message.
+        try
+            found = obj.Db.getEvents(EventId = newId, ActiveOnly = false);
+        catch
+            found = [];
+        end
+        outcome = CarasLabDBApp.saveOutcome(errorText, newId, found);
+        accepted = outcome.Kind == "saved";
+        goOn = outcome.Kind == "notSaved";
+        unanswered = outcome.Kind == "unknown";
+        lastError = errorText;
+        if accepted
+            savedId = newId;
+            savedNote = outcome.Message;
+        elseif goOn
+            if ~beforeWrite
+                uialert(formFig, outcome.Message, failTitle);
+            end
+        else
+            uialert(formFig, outcome.Message, "Not known whether it was saved");
+        end
+    end
+
+    function tellSaved()
+        if strlength(savedNote) > 0
+            uialert(obj.Fig, savedNote, "Saved", "Icon", "success");
+        end
+    end
+
+    function warnUnanswered()
+        %WARNUNANSWERED The form was closed with an attempt nobody could check.
+        if unanswered
+            uialert(obj.Fig, "It is not known whether the event was saved. Look for event " + ...
+                newId + " on the Events tab before entering it again.", "Not known whether it was saved");
+        end
     end
 end
 
