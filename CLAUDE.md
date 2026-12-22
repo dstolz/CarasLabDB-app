@@ -344,6 +344,11 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   never returns), which is why the project editor edits people and links in the
   window itself instead of in a form of their own. A test that would open a
   dialog nobody can answer must answer it itself (a timer, the `alertSpy` doubles).
+  The app's progress dialogs are stood in for by one that shows nothing
+  (`alertSpy/TagGuiTestsProgress`): on R2025a a window in which a real one had
+  opened and closed sometimes took no gesture afterwards. A gesture that does
+  not complete reports the windows and keeps its screen, which CI also prints
+  into the job's log (`tests/screen_to_log.py`; `--decode` writes it back).
 - **Syntax check without MATLAB**: `python tests/check_matlab_syntax.py` (needs
   Octave; a parse only; the client is not parsed here).
 - **Start the app**: `startCarasLabDBApp`; `examples/carasLabDBApp_demo.m` is the

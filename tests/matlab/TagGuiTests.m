@@ -41,12 +41,15 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
 %   "TagGuiTests_confirmHook" is called while a confirmation is "on the
 %   screen", before it is answered, and the folder's uiprogressdlg calls the
 %   one in "TagGuiTests_progressHook" each time the app asks whether Stop
-%   was pressed, which it does in the middle of reading a file. It also
-%   registers every progress dialog, and QUIET (which every gesture helper
-%   ends with) waits until none is open and ProgressSettle s have passed
-%   since the last one closed; a gesture that still does not complete says,
-%   in its error, how long ago that was and whether the control's callback
-%   had run (GESTUREFAILED).
+%   was pressed, which it does in the middle of reading a file. That
+%   uiprogressdlg shows nothing (TAGGUITESTSPROGRESS): a window a real one
+%   had opened and closed in sometimes took no gesture afterwards on
+%   R2025a, though it was drawn and clear on the screen. It registers every
+%   progress dialog, and QUIET (which every gesture helper ends with) waits
+%   until none is open and ProgressSettle s have passed since the last one
+%   closed; a gesture that still does not complete says, in its error, how
+%   long ago that was and whether the control's callback had run
+%   (GESTUREFAILED), and its screen is kept.
 %
 %   For a failure that only shows in CI: each helper prints the gesture it
 %   starts, so a run that hangs says where. A gesture that does not complete
@@ -2790,6 +2793,35 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
     % =====================================================================
     % Helpers
     % =====================================================================
+    methods (Test)
+        function theRealProgressDialogTakesWhatTheAppGivesIt(tc)
+            % The app's windows are driven with a progress dialog that shows
+            % nothing (alertSpy/TagGuiTestsProgress). This holds MATLAB's own
+            % uiprogressdlg to the same properties, in a window of its own
+            % that takes no gesture: a name the stand-in takes and the real
+            % dialog does not would otherwise pass here and fail for a person.
+            real = getappdata(groot, "TagGuiTests_realUiprogressdlg");
+            f = uifigure("Name", "TagGuiTests real progress dialog");
+            tc.addTeardown(@() delete(f(isvalid(f))));
+            d = real(f, "Title", "Find missing files: listing", "Indeterminate", "on", ...
+                "Cancelable", "on", "CancelText", "Stop", "Message", "Listing…");
+            tc.addTeardown(@() delete(d(isvalid(d))));
+            for name = TagGuiTestsProgress.Settable
+                tc.verifyTrue(isprop(d, name), "the real progress dialog has " + name);
+            end
+            d.Title = "Find missing files: reading";
+            d.Indeterminate = "off";
+            d.ShowPercentage = "on";
+            d.Value = 0.5;
+            d.Message = "Read 1 of 2";
+            tc.verifyFalse(d.CancelRequested, "nobody pressed Stop");
+            tc.verifyError(@() TagGuiTestsProgress([], "NoSuchProperty", 1), ...
+                "TagGuiTestsProgress:unknownProperty", "the stand-in refuses what it does not know");
+            tc.verifyError(@() TagGuiTestsProgress([], "Value", 2), "TagGuiTestsProgress:value");
+            close(d);
+        end
+    end
+
     methods (Access = private)
         function w = guiWorld(tc)
             %GUIWORLD Tagged rows for the filter tests.
@@ -3213,8 +3245,11 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             %   does not complete (GestureNotCompleted): seen on R2025a only in
             %   the find-missing-files window, the one window with progress
             %   dialogs, always after one had opened and closed in it. The
-            %   wait after the close has not ended those failures (they came
-            %   1 to 5 s after it): see GESTUREFAILED for what is collected.
+            %   wait after the close did not end those failures (they came
+            %   1 to 5 s after it, the window drawn and clear on the screen),
+            %   so the app is now given a progress dialog that shows nothing
+            %   (TAGGUITESTSPROGRESS); see GESTUREFAILED for what is collected
+            %   should one come again.
             last = "";
             same = 0;
             t0 = tic;
