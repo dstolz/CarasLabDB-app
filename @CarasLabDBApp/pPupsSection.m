@@ -50,7 +50,7 @@ function readFcn = pPupsSection(obj, parent)
     try
         S = obj.Db.getSpecies();
         spCodes = reshape(string(S.code), 1, []);
-        spNames = reshape(string(S.common_name) + " (" + spCodes + ")", 1, []);
+        spNames = reshape(string(S.common_name), 1, []) + " (" + spCodes + ")";
     catch
     end
 

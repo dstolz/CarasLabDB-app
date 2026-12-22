@@ -1934,6 +1934,41 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.press(m.Clear);
         end
 
+        function approvedNumberGoesToTheSpeciesChosen(tc)
+            % The approved-number form lists each species once, with its own
+            % code, and writes the number for the species chosen, also one
+            % that is not the first of the list.
+            w = tc.Fx.makeWorld("gui-limit", 0);
+            db = tc.Fx.Db;
+            code = "R-" + w.Key;
+            db.addProtocol(Code=code);
+            db.setProtocolSpeciesLimit(code, "meriones_unguiculatus", 10);
+            tc.addTeardown(@() TagGuiTests.closeWindows("Approved numbers"));
+
+            tc.selectRow("usage", code);
+            obs = tc.withWindow("Approved numbers", ...
+                @() TagGuiTests.key(tc.App.Fig, "b", {'control', 'shift'}, char(2)), ...
+                @(f, obs) local_set(f, obs));
+            species = tc.speciesLabels();
+            tc.verifyEqual(obs("species"), species, "each species once, with its own code");
+            tc.verifyEqual(string(tc.Fx.scalar("SELECT string_agg(species_code || '=' || approved_n, ';' " + ...
+                "ORDER BY species_code COLLATE ""C"") AS v FROM lab.protocol_species_limit " + ...
+                "WHERE protocol_code = " + LabScratchDb.quote(code))), ...
+                "meriones_unguiculatus=10;rattus_norvegicus=7");
+
+            function local_set(f, obs)
+                dd = findall(f, "Type", "uidropdown");
+                items = string(dd.Items);
+                obs("species") = reshape(items(strlength(items) > 0), [], 1);
+                tc.chooseIn(dd, items(contains(items, "(rattus_norvegicus)")));
+                number = findall(f, "Type", "uilabel", "Text", 'Approved number');
+                kids = number.Parent.Children;
+                tc.typeIn(kids(arrayfun(@(k) k.Layout.Row(1) == number.Layout.Row(1) && ...
+                    k.Layout.Column(1) == 2, kids)), "7");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+            end
+        end
+
         function litterFormRegistersPups(tc)
             % The litter form registers pups: with a new litter in one step
             % (refused pups leave no litter, and the form keeps what was
@@ -1970,6 +2005,8 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.verifyEqual(obs("kept"), ["F", "2.9"], "sex and weight stay in their row");
             tc.verifySubstring(obs("refusal"), "give the species of the pups");
             tc.verifyEqual(obs("littersAfterRefusal"), 0, "refused pups leave no litter");
+            species = tc.speciesLabels();
+            tc.verifyEqual(obs("species"), ["the parents' species"; species], "each species once, with its own code");
             rest = "2026-01-15|meriones_unguiculatus|" + w.SubjectId;
             first = ids(2) + "|U|" + rest + "|-;" + ids(3) + "|F|" + rest + "|2.9;" + ids(4) + "|U|" + rest + "|-";
             tc.verifyEqual(stored(), first);
@@ -2007,6 +2044,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 obs("littersAfterRefusal") = nLitters();
                 sp = c("pups:species");
                 items = string(sp.Items);
+                obs("species") = items(:);
                 tc.chooseIn(sp, items(contains(items, "(meriones_unguiculatus)")));
                 TagGuiTests.key(f, "s", {'control'}, char(19));
             end
@@ -2786,6 +2824,12 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.choose(findall(tc.App.Fig, "Type", "uitab", "Tag", key));
         end
 
+        function labels = speciesLabels(tc)
+            %SPECIESLABELS "Common name (code)" of every species, as the database pairs them.
+            T = tc.Fx.Db.runQuery("SELECT common_name || ' (' || code || ')' AS v FROM lab.species ORDER BY code");
+            labels = reshape(string(T.v), [], 1);
+        end
+
         function selectRow(tc, key, id)
             %SELECTROW Select the row with primary key ID on browse tab KEY.
             tc.chooseTab(key);
@@ -2953,6 +2997,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("Copies of a file");
             TagGuiTests.closeWindows("Add litter");
             TagGuiTests.closeWindows("Edit litter");
+            TagGuiTests.closeWindows("Approved numbers");
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
             if ~isempty(tc.App) && isvalid(tc.App)
                 delete(tc.App);

@@ -292,7 +292,7 @@ function local_limit(obj, code)
         return
     end
     spCodes = reshape(string(S.code), 1, []);
-    spChoices = reshape(string(S.common_name) + " (" + spCodes + ")", 1, []);
+    spChoices = reshape(string(S.common_name), 1, []) + " (" + spCodes + ")";
     cur = strings(1, 0);
     for i = 1:height(U)
         n = local_scalar(U.approved_n(i));
