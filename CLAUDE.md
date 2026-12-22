@@ -216,7 +216,17 @@ schema.
   assignment is never edited (a move is a new assignment, an assignment
   entered in error is withdrawn with its reason); a date the record does
   not give is left empty, never made up; "expired" and the counts are the
-  database's. The rows of these tabs carry no tags or variables: the Tags
+  database's. The litter form (add and edit) also registers pups
+  (`pPupsSection`, the forms page's pups part): a new litter's in one step
+  with it (`addLitter(Pups=)`), a recorded one's after its changes
+  (`addLitterPups`; when the pups are refused the form stays open and says
+  that the litter's changes are saved). Their date of birth, parents and
+  default species are the database's; their ids are assigned, never typed: `SUBJ-ID-` and four digits
+  (`CarasLabDBApp.pupIds`), counting on from the highest such id in the
+  database, never filling a gap, shown before anything is written and looked
+  up again at the save (when they are taken by then the rows get the free
+  ones and the user is asked to look; past 9999 is refused); the litter's own pup count is never
+  worked out from them. The rows of these tabs carry no tags or variables: the Tags
   field is not applied there (the status line says so), and Ctrl+T / Ctrl+L
   say why. The forms page (the server's `web/forms`, Colony tab) changes the
   same records; the dashboards show them.

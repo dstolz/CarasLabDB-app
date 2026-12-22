@@ -1,4 +1,4 @@
-function out = pFormDialog(titleText, specs, headerText, acceptFcn)
+function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight)
 %PFORMDIALOG Generic modal form; returns entered values keyed by spec.Key.
 %
 %   out = CarasLabDBApp.pFormDialog(titleText, specs) builds a scrollable modal
@@ -22,6 +22,13 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn)
 %   theirs or the database's -- never costs the user what they typed. While
 %   ACCEPTFCN runs, and once the form has been accepted, further OK presses
 %   are ignored, so it is called at most once per accepted form.
+%
+%   out = CarasLabDBApp.pFormDialog(titleText, specs, headerText, acceptFcn,
+%   extraFcn, extraHeight) adds a section of the caller's below the fields,
+%   EXTRAHEIGHT pixels high: READFCN = EXTRAFCN(panel) builds it, and
+%   [v, problem] = READFCN() reads it when the user presses OK. A PROBLEM
+%   that is not "" is shown like an unreadable field's; V is given to
+%   ACCEPTFCN as values.Extra.
 %
 %   Each spec element:
 %       Key      - identifier used as the output struct field
@@ -57,6 +64,8 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn)
         specs struct
         headerText (1,1) string = ""
         acceptFcn = []                  % function handle: accepted = f(values, formFig)
+        extraFcn = []                   % function handle: readFcn = f(panel)
+        extraHeight (1,1) double = 0    % of the section it builds, in pixels
     end
 
     out = struct("OK", false, "Values", struct());
@@ -65,7 +74,10 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn)
     hasTextarea = any(string({specs.Type}) == "textarea");
     hasHeader = strlength(headerText) > 0;
 
-    figH = min(720, 96 + n * 40 + 30 * double(hasHeader));
+    hasExtra = ~isempty(extraFcn);
+    readExtra = [];
+
+    figH = min(720, 96 + n * 40 + 30 * double(hasHeader) + extraHeight);
     f = uifigure("Name", titleText, ...
         "Position", local_center(560, figH), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKeyPress(e));
@@ -92,6 +104,10 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn)
     gg.ColumnWidth = {180, '1x'};
     gg.RowSpacing = 6;
     gg.Padding = [4 4 4 4];
+    if hasExtra
+        gg.RowHeight = [repmat({32}, 1, n), {extraHeight}];
+        gg.Scrollable = "on";
+    end
 
     widgets = cell(1, n);
     for i = 1:n
@@ -102,6 +118,13 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn)
         if ~editable
             local_setEnable(widgets{i}, "off");
         end
+    end
+
+    if hasExtra
+        extraPanel = uipanel(gg, "BorderType", "line");
+        extraPanel.Layout.Row = n + 1;
+        extraPanel.Layout.Column = [1 2];
+        readExtra = extraFcn(extraPanel);
     end
 
     brow = uigridlayout(outer, [1 3]);
@@ -171,6 +194,13 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn)
                 continue
             end
             vals.(char(specs(k).Key)) = v;
+        end
+        if hasExtra
+            [v, err] = readExtra();
+            if strlength(err) > 0
+                problems(end+1) = err;
+            end
+            vals.Extra = v;
         end
         if ~isempty(problems)
             % Refusing here is the point: a value we cannot read would

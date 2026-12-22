@@ -19,6 +19,14 @@ function showColonyEditor(obj, kind, mode, key)
 %   when adding: a litter with births and a protocol with animals keep
 %   theirs.
 %
+%   The litter form can also register pups (pPupsSection): with a new litter
+%   they are written with it, all or nothing (addLitter's Pups=); with one
+%   recorded already, after its changes (addLitterPups). Each becomes a
+%   subject with its birth event, whose date of birth and parents the
+%   database takes from the litter and its pair. The litter's own pup count
+%   is not changed. Like any other record added, pups are not asked about
+%   again: the form's table lists each one.
+%
 %   "limit" sets how many animals of a species a protocol is approved for
 %   (setProtocolSpeciesLimit): the number is never removed (a species no
 %   longer allowed is set to 0), and a change of an existing number is
@@ -141,17 +149,27 @@ function local_record(obj, kind, isEdit, key)
 
     saved = "";
     savedKey = key;
-    res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
-    if ~res.OK, return; end
+    pupsText = "";                      % what was registered, for the status line
+    if kind == "litter"
+        res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept, ...
+            @(panel) obj.pPupsSection(panel), 320);
+    else
+        res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
+    end
+    % A litter's changes can be saved and its pups refused: the form is then
+    % still open, and closing it does not undo what was saved.
+    if ~res.OK && saved == "", return; end
     if saved == ""
         obj.pStatus("No changes to save for " + what + " " + savedKey + ".");
         return
     end
-    obj.pStatus(upper(extractBefore(what, 2)) + extractAfter(what, 1) + " " + savedKey + " " + saved + ".");
-    obj.refreshActiveTab();
+    obj.refreshActiveTab();             % first: it writes the status line itself
+    obj.pStatus(upper(extractBefore(what, 2)) + extractAfter(what, 1) + " " + savedKey + " " + saved + "." + pupsText);
 
     function accepted = accept(values, formFig)
         accepted = false;
+        pups = [];
+        if kind == "litter", pups = values.Extra; end
         args = {};
         clearCols = strings(1, 0);
         changes = struct("Label", {}, "Old", {}, "New", {});
@@ -177,11 +195,18 @@ function local_record(obj, kind, isEdit, key)
         try
             if isEdit
                 if isempty(args) && isempty(clearCols)
+                    if ~isempty(pups)
+                        accepted = addPups(pups, formFig);
+                        return
+                    end
                     accepted = true;        % untouched: close, write nothing
                     return
                 end
-                if ~CarasLabDBApp.confirmChanges(formFig, titleText + ".", changes, ...
-                        "The earlier record is kept in the database's history (lab.row_history).")
+                note = "The earlier record is kept in the database's history (lab.row_history).";
+                if ~isempty(pups)
+                    note = note + " Then " + height(pups.Table) + " pup(s) are registered.";
+                end
+                if ~CarasLabDBApp.confirmChanges(formFig, titleText + ".", changes, note)
                     return
                 end
                 switch kind
@@ -190,6 +215,15 @@ function local_record(obj, kind, isEdit, key)
                     otherwise,     db.updateProtocol(key, args{:}, Clear=clearCols);
                 end
                 saved = "updated";
+                if ~isempty(pups)
+                    % What is saved is what the fields hold now, so a second
+                    % OK (the pups were refused) writes only what changed since.
+                    for k = 2:numel(fields)
+                        fields(k).Value = values.(char(fields(k).Key));
+                    end
+                    accepted = addPups(pups, formFig);
+                    return
+                end
             else
                 newKey = string(values.(char(keyArg)));
                 if strlength(strtrim(newKey)) == 0
@@ -197,9 +231,16 @@ function local_record(obj, kind, isEdit, key)
                     return
                 end
                 switch kind
-                    case "pair",   savedKey = db.addBreederPair(PairCode=newKey, args{:});
-                    case "litter", savedKey = db.addLitter(LitterId=newKey, args{:});
-                    otherwise,     savedKey = db.addProtocol(Code=newKey, args{:});
+                    case "pair",   savedKey = db.addBreederPair(args{:}, PairCode=newKey);
+                    case "litter"
+                        if isempty(pups)
+                            savedKey = db.addLitter(args{:}, LitterId=newKey);
+                        else
+                            savedKey = db.addLitter(args{:}, pups.Args{:}, ...
+                                LitterId=newKey, Pups=pups.Table, ProjectId=pups.ProjectId);
+                            pupsText = local_pupsText(pups);
+                        end
+                    otherwise,     savedKey = db.addProtocol(args{:}, Code=newKey);
                 end
                 saved = "added";
             end
@@ -208,6 +249,34 @@ function local_record(obj, kind, isEdit, key)
             return
         end
         accepted = true;
+    end
+
+    function accepted = addPups(pups, formFig)
+        %ADDPUPS Register the pups of the litter being edited; false when refused.
+        accepted = false;
+        try
+            db.addLitterPups(key, pups.Table, pups.Args{:}, ProjectId=pups.ProjectId);
+        catch err
+            text = "No pup was registered: " + string(err.message);
+            if saved ~= ""
+                text = text + newline + newline + "The changes of the litter itself are saved.";
+            end
+            uialert(formFig, text, "Register pups");
+            return
+        end
+        saved = "updated";
+        pupsText = local_pupsText(pups);
+        accepted = true;
+    end
+end
+
+function s = local_pupsText(pups)
+    %LOCAL_PUPSTEXT What the status line says of the pups registered.
+    ids = pups.Table.subject_id;
+    if isscalar(ids)
+        s = " 1 pup registered: " + ids + ".";
+    else
+        s = " " + numel(ids) + " pups registered: " + ids(1) + " to " + ids(end) + ".";
     end
 end
 
@@ -223,7 +292,7 @@ function local_limit(obj, code)
         return
     end
     spCodes = reshape(string(S.code), 1, []);
-    spChoices = reshape(string(S.common_name) + " (" + spCodes + ")", 1, []);
+    spChoices = reshape(string(S.common_name), 1, []) + " (" + spCodes + ")";
     cur = strings(1, 0);
     for i = 1:height(U)
         n = local_scalar(U.approved_n(i));
