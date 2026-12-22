@@ -110,7 +110,7 @@ function showSubjectEditor(obj, mode, subjectId)
         % The id format is shown as a placeholder, not prefilled: a prefilled
         % example can be saved as a real subject_id, which is a permanent key.
         idx = find([fields.Key] == "SubjectId", 1);
-        fields(idx).Placeholder = "lab id, e.g. G-0421";
+        fields(idx).Placeholder = "lab id, e.g. SUBJ-ID-0421";
         idx = find([fields.Key] == "SpeciesCode", 1);
         gerbilIdx = find(contains(lower(speciesChoices), "gerbil"), 1);
         if ~isempty(gerbilIdx)

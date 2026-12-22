@@ -1,7 +1,7 @@
 function [re, why] = namePattern(pattern, opts)
 %NAMEPATTERN The regular expression for a file-name pattern, and why it is not valid.
 %
-%   [re, why] = CarasLabDBApp.namePattern("*.dat; G-04##_*.mat")
+%   [re, why] = CarasLabDBApp.namePattern("*.dat; SUBJ-ID-04##_*.mat")
 %   [re, why] = CarasLabDBApp.namePattern("^raw\.dat$", Regex=true)
 %
 %   The name patterns of the file windows, database-free. A pattern is
