@@ -231,16 +231,16 @@ function local_record(obj, kind, isEdit, key)
                     return
                 end
                 switch kind
-                    case "pair",   savedKey = db.addBreederPair(PairCode=newKey, args{:});
+                    case "pair",   savedKey = db.addBreederPair(args{:}, PairCode=newKey);
                     case "litter"
                         if isempty(pups)
-                            savedKey = db.addLitter(LitterId=newKey, args{:});
+                            savedKey = db.addLitter(args{:}, LitterId=newKey);
                         else
-                            savedKey = db.addLitter(LitterId=newKey, args{:}, ...
-                                Pups=pups.Table, ProjectId=pups.ProjectId, pups.Args{:});
+                            savedKey = db.addLitter(args{:}, pups.Args{:}, ...
+                                LitterId=newKey, Pups=pups.Table, ProjectId=pups.ProjectId);
                             pupsText = local_pupsText(pups);
                         end
-                    otherwise,     savedKey = db.addProtocol(Code=newKey, args{:});
+                    otherwise,     savedKey = db.addProtocol(args{:}, Code=newKey);
                 end
                 saved = "added";
             end
@@ -255,7 +255,7 @@ function local_record(obj, kind, isEdit, key)
         %ADDPUPS Register the pups of the litter being edited; false when refused.
         accepted = false;
         try
-            db.addLitterPups(key, pups.Table, ProjectId=pups.ProjectId, pups.Args{:});
+            db.addLitterPups(key, pups.Table, pups.Args{:}, ProjectId=pups.ProjectId);
         catch err
             text = "No pup was registered: " + string(err.message);
             if saved ~= ""
