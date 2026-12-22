@@ -1,4 +1,4 @@
-function out = pFormDialog(titleText, specs, headerText, acceptFcn)
+function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight)
 %PFORMDIALOG Generic modal form; returns entered values keyed by spec.Key.
 %
 %   out = CarasLabDBApp.pFormDialog(titleText, specs) builds a scrollable modal

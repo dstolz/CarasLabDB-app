@@ -163,8 +163,8 @@ function local_record(obj, kind, isEdit, key)
         obj.pStatus("No changes to save for " + what + " " + savedKey + ".");
         return
     end
+    obj.refreshActiveTab();             % first: it writes the status line itself
     obj.pStatus(upper(extractBefore(what, 2)) + extractAfter(what, 1) + " " + savedKey + " " + saved + "." + pupsText);
-    obj.refreshActiveTab();
 
     function accepted = accept(values, formFig)
         accepted = false;
