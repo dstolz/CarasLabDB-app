@@ -77,6 +77,9 @@ server lists says that it only reads.
 addpath("tests"); run_matlab_tests
 ```
 
+CI runs them on Linux (`TagGuiTests` on R2025a for a pull request, on all three
+releases for `main`), and the database-free ones on Windows too.
+
 On Windows, `tests\Run-MatlabTests.ps1` runs them in a MATLAB on a desktop that
 is never shown (`-Visible` to watch; `-PrefDir` for the MATLAB preferences
 folder):
