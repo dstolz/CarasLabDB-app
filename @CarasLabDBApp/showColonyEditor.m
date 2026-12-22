@@ -15,7 +15,9 @@ function showColonyEditor(obj, kind, mode, key)
 %   addProtocol. As in the subject editor, an edit writes only the fields
 %   the user changed, a field emptied is cleared (Clear=), and nothing is
 %   written until the confirmation listing each change (old and new value)
-%   is accepted. The key (pair code, litter id, protocol code) is set only
+%   is accepted. It is then written only if the fields to be written still
+%   hold what the form was loaded with (CarasLabDBApp.checkUnchanged); the
+%   same holds for an approved number. The key (pair code, litter id, protocol code) is set only
 %   when adding: a litter with births and a protocol with animals keep
 %   theirs.
 %
@@ -118,6 +120,7 @@ function local_record(obj, kind, isEdit, key)
     fields = [keySpec, fields];
 
     headerText = "";
+    row = table();                  % the record as the form was loaded with
     if isEdit
         try
             row = readFcn();
@@ -150,6 +153,7 @@ function local_record(obj, kind, isEdit, key)
     saved = "";
     savedKey = key;
     pupsText = "";                      % what was registered, for the status line
+    reloadForm = false;                 % someone else changed it: open the form again
     if kind == "litter"
         res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept, ...
             @(panel) obj.pPupsSection(panel), 320);
@@ -159,6 +163,11 @@ function local_record(obj, kind, isEdit, key)
     % A litter's changes can be saved and its pups refused: the form is then
     % still open, and closing it does not undo what was saved.
     if ~res.OK && saved == "", return; end
+    if reloadForm
+        if saved ~= "", obj.refreshActiveTab(); end
+        local_record(obj, kind, isEdit, key);
+        return
+    end
     if saved == ""
         obj.pStatus("No changes to save for " + what + " " + savedKey + ".");
         return
@@ -172,7 +181,7 @@ function local_record(obj, kind, isEdit, key)
         if kind == "litter", pups = values.Extra; end
         args = {};
         clearCols = strings(1, 0);
-        changes = struct("Label", {}, "Old", {}, "New", {});
+        changes = struct("Label", {}, "Old", {}, "New", {}, "Col", {});
         for k = 2:numel(fields)
             f = fields(k);
             raw = values.(char(f.Key));
@@ -190,7 +199,7 @@ function local_record(obj, kind, isEdit, key)
                 continue
             end
             changes(end+1) = struct("Label", f.Label, ...
-                "Old", CarasLabDBApp.formatValue(f.Value), "New", newText); %#ok<AGROW>
+                "Old", CarasLabDBApp.formatValue(f.Value), "New", newText, "Col", f.Col); %#ok<AGROW>
         end
         try
             if isEdit
@@ -209,6 +218,13 @@ function local_record(obj, kind, isEdit, key)
                 if ~CarasLabDBApp.confirmChanges(formFig, titleText + ".", changes, note)
                     return
                 end
+                answer = CarasLabDBApp.checkUnchanged(formFig, what + " " + key, row, ...
+                    readFcn, changes, Show=@showValue);
+                if answer ~= "write"
+                    reloadForm = (answer == "reload");
+                    accepted = reloadForm;
+                    return
+                end
                 switch kind
                     case "pair",   db.updateBreederPair(key, args{:}, Clear=clearCols);
                     case "litter", db.updateLitter(key, args{:}, Clear=clearCols);
@@ -216,6 +232,12 @@ function local_record(obj, kind, isEdit, key)
                 end
                 saved = "updated";
                 if ~isempty(pups)
+                    % The form stays open if the pups are refused: what it is
+                    % checked against next is the record as written now.
+                    try
+                        row = readFcn();
+                    catch
+                    end
                     % What is saved is what the fields hold now, so a second
                     % OK (the pups were refused) writes only what changed since.
                     for k = 2:numel(fields)
@@ -249,6 +271,13 @@ function local_record(obj, kind, isEdit, key)
             return
         end
         accepted = true;
+    end
+
+    function v = showValue(col, v)
+        %SHOWVALUE A person by name in a message.
+        if col == "claimed_by"
+            v = local_lookup(v, personIds, personNames);
+        end
     end
 
     function accepted = addPups(pups, formFig)
@@ -316,7 +345,12 @@ function local_limit(obj, code)
     if ~isempty(spChoices), fields(1).Value = spChoices(1); end
 
     done = "";
+    reloadForm = false;                 % someone else changed it: open the form again
     res = CarasLabDBApp.pFormDialog("Approved numbers of " + code, fields, header, @accept);
+    if res.OK && reloadForm
+        local_limit(obj, code);
+        return
+    end
     if res.OK && strlength(done) > 0
         obj.pStatus(done);
         obj.refreshActiveTab();
@@ -346,6 +380,20 @@ function local_limit(obj, code)
                 return
             end
         end
+        changed = struct("Label", "Approved number of " + sp, "Col", "approved_n");
+        if strlength(note) > 0 || values.RemoveNote
+            changed(2) = struct("Label", "Note", "Col", "limit_note");
+        end
+        answer = CarasLabDBApp.checkUnchanged(formFig, "the approved numbers of " + code, ...
+            local_limitRow(U, sp), ...
+            @() local_limitRow(db.getProtocolUsage(ProtocolCode=code), sp), changed);
+        if answer == "reload"
+            reloadForm = true;
+            accepted = true;
+            return
+        elseif answer ~= "write"
+            return
+        end
         opts = {};
         if strlength(note) > 0, opts = {"Note", note}; end
         if values.RemoveNote, opts = {"Clear", "note"}; end
@@ -357,6 +405,23 @@ function local_limit(obj, code)
         done = "Approved number of " + sp + " on " + code + ": " + string(n) + ".";
         accepted = true;
     end
+end
+
+function row = local_limitRow(U, sp)
+    %LOCAL_LIMITROW The approved number and note of species SP in protocol usage U.
+    %   One row also when SP has none yet (NaN, missing), so that a number
+    %   someone else records meanwhile is seen.
+    n = NaN;
+    note = string(missing);
+    idx = find(string(U.species_code) == sp, 1);
+    if ~isempty(idx)
+        n = double(local_scalar(U.approved_n(idx)));
+        t = string(local_scalar(U.limit_note(idx)));
+        if ~isempty(t) && ~ismissing(t) && strlength(t) > 0
+            note = t;
+        end
+    end
+    row = table(n, note, 'VariableNames', {'approved_n', 'limit_note'});
 end
 
 % =============================================================================
