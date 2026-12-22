@@ -16,7 +16,7 @@ function [kind, label, text] = recoveryVerdict(c)
 %                    location gone during the search)
 %       Why          why it is incomplete, a phrase ("" when it is not)
 %       Where        the folder searched, as shown to a person (e.g.
-%                    "nas-main" or "nas-main:G-0421")
+%                    "nas-main" or "nas-main:SUBJ-ID-0421")
 %
 %   KIND, LABEL (the short word shown in the table) and TEXT (a sentence):
 %       "verified"   "Verified match"    one file with the recorded checksum

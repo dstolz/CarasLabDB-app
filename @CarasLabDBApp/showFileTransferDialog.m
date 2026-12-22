@@ -372,11 +372,11 @@ function nDone = showFileTransferDialog(obj)
 
     function onRegexChanged()
         if regexCb.Value
-            patternEf.Placeholder = "a regular expression the name must match, e.g. ^G-04\d\d_.*\.dat$";
+            patternEf.Placeholder = "a regular expression the name must match, e.g. ^SUBJ-ID-04\d\d_.*\.dat$";
             patternEf.Tooltip = "MATLAB regular expression, matched anywhere in the name unless " + ...
                 "anchored with ^ and $; empty: every file";
         else
-            patternEf.Placeholder = "*.dat; G-04##_*.mat   (* any text, ? one character, # one digit, " + ...
+            patternEf.Placeholder = "*.dat; SUBJ-ID-04##_*.mat   (* any text, ? one character, # one digit, " + ...
                 "[abc] one of, ; or)";
             patternEf.Tooltip = "The whole file name: * any characters, ? one character, # one " + ...
                 "digit, [abc] one of, [!abc] none of, ; between alternatives. Empty: every file.";
