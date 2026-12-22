@@ -44,7 +44,7 @@ function showSessionEditor(obj, mode, sessionId)
     if isEdit
         if strlength(sessionId) == 0, return; end
         try
-            row = obj.Db.getSessions(SessionId = sessionId);
+            row = obj.Db.getSessions(SessionId=sessionId);
         catch ME
             uialert(obj.Fig, string(ME.message), "Load session failed");
             return
@@ -127,7 +127,7 @@ function showSessionEditor(obj, mode, sessionId)
                 return
             end
             answer = CarasLabDBApp.checkUnchanged(formFig, "session " + sessionId, row, ...
-                @() obj.Db.getSessions(SessionId = sessionId), accChanges);
+                @() obj.Db.getSessions(SessionId=sessionId), accChanges);
             if answer ~= "write"
                 reloadForm = (answer == "reload");
                 accepted = reloadForm;

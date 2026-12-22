@@ -347,7 +347,7 @@ function showProjectEditor(obj, mode, projectId)
         %   The people and the link boxes are left as they are.
         ok = false;
         try
-            R = db.getProjects(ProjectId = pid);
+            R = db.getProjects(ProjectId=pid);
         catch loadErr
             uialert(f, string(loadErr.message), "Load project failed");
             return
@@ -494,7 +494,7 @@ function showProjectEditor(obj, mode, projectId)
             return
         end
         answer = CarasLabDBApp.checkUnchanged(f, "the project", detailsRow, ...
-            @() db.getProjects(ProjectId = pid), changes);
+            @() db.getProjects(ProjectId=pid), changes);
         if answer ~= "write"
             if answer == "reload"
                 reloadDetails();
@@ -827,7 +827,7 @@ function showProjectEditor(obj, mode, projectId)
         end
         answer = CarasLabDBApp.checkUnchanged(f, "the link", ...
             struct2table(structfun(@(c) c(k), links, "UniformOutput", false)), ...
-            @() struct2table(local_links(db.getProjectArtifacts(ProjectArtifactId = linkId))), ...
+            @() struct2table(local_links(db.getProjectArtifacts(ProjectArtifactId=linkId))), ...
             local_writtenLinkCols(updArgs, clearCols));
         if answer ~= "write"
             if answer == "reload"

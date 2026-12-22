@@ -61,7 +61,7 @@ function showSubjectEditor(obj, mode, subjectId)
     if isEdit
         if strlength(subjectId) == 0, return; end
         try
-            row = obj.Db.getSubjects(SubjectId = subjectId);
+            row = obj.Db.getSubjects(SubjectId=subjectId);
         catch ME
             uialert(obj.Fig, string(ME.message), "Load subject failed");
             return
@@ -169,7 +169,7 @@ function showSubjectEditor(obj, mode, subjectId)
                 return
             end
             answer = CarasLabDBApp.checkUnchanged(formFig, "subject " + accId, row, ...
-                @() obj.Db.getSubjects(SubjectId = subjectId), accChanges, Show=@showValue);
+                @() obj.Db.getSubjects(SubjectId=subjectId), accChanges, Show=@showValue);
             if answer ~= "write"
                 reloadForm = (answer == "reload");
                 accepted = reloadForm;

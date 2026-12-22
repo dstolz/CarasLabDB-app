@@ -731,7 +731,7 @@ function showScanDirectoriesDialog(obj)
                 [changed, loadedRow] = local_written(args, orig);
                 answer = CarasLabDBApp.checkUnchanged(f, "directory " + string(editingId), ...
                     loadedRow, @() struct2table(local_dirs( ...
-                        db.getScanDirectories(ScanDirectoryId = editingId))), changed);
+                        db.getScanDirectories(ScanDirectoryId=editingId))), changed);
                 if answer ~= "write"
                     busy = false;
                     if answer == "reload"
