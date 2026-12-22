@@ -28,11 +28,13 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
 %   tag of namespace ns; a bare token means tag:<token>. For example
 %       stage:raw -qc:fail topic:*
 %   becomes one clause
-%       lab.fn_tag_match('artifact', artifact_id::text,
-%                        ARRAY['stage:raw', 'topic:*']::text[], NULL::text[],
-%                        ARRAY['qc:fail']::text[])
-%   so the semantics are the database's own (lab.fn_tag_match), as in the
-%   CarasLabDB get* methods and the MCP server. The entity kind comes from a
+%       artifact_id::text IN (SELECT entity_id FROM lab.fn_find_by_tags(
+%           'artifact', ARRAY['stage:raw', 'topic:*']::text[], NULL::text[],
+%           ARRAY['qc:fail']::text[], false))
+%   so the semantics are the database's own (lab.fn_find_by_tags gives the
+%   rows lab.fn_tag_match accepts, found once as a set), as in the
+%   CarasLabDB get* methods and the MCP server. Its last argument is always
+%   false: the relation the tab reads decides which rows are active. The entity kind comes from a
 %   fixed map of the tab key and the id column from tabDef.Columns(1); each
 %   token is validated with CarasLabDB.normalizeTag (a malformed token raises
 %   CarasLabDB:invalidTag) and passed through CarasLabDB.sqlLiteral.
@@ -113,7 +115,7 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
         end
     end
 
-    tagClause = local_tagClause(tabDef, tagText, obj.pQualify("fn_tag_match"));
+    tagClause = local_tagClause(tabDef, tagText, obj.pQualify("fn_find_by_tags"));
     if strlength(tagClause) > 0
         clauses(end+1) = tagClause;
     end
@@ -145,7 +147,7 @@ function tf = local_isBareDate(val)
 end
 
 function c = local_tagClause(tabDef, tagText, fnRef)
-    %LOCAL_TAGCLAUSE The lab.fn_tag_match clause for the Tags field, or "".
+    %LOCAL_TAGCLAUSE The lab.fn_find_by_tags clause for the Tags field, or "".
     %   FNREF is the schema-qualified function name (internal).
     c = "";
     if ismissing(tagText)
@@ -183,8 +185,9 @@ function c = local_tagClause(tabDef, tagText, fnRef)
     end
     pk = tabDef.Columns(1);              % PK is always the first column (internal)
 
-    c = fnRef + "(" + CarasLabDB.sqlLiteral(kind) + ", " + pk + "::text, " + ...
-        local_array(allOf) + ", NULL::text[], " + local_array(noneOf) + ")";
+    c = pk + "::text IN (SELECT entity_id FROM " + fnRef + "(" + ...
+        CarasLabDB.sqlLiteral(kind) + ", " + local_array(allOf) + ", NULL::text[], " + ...
+        local_array(noneOf) + ", false))";
 end
 
 function a = local_array(tokens)
