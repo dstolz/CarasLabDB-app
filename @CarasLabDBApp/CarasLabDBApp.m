@@ -20,7 +20,7 @@ classdef CarasLabDBApp < handle
 %   (Copy of…, Ctrl+Shift+C);
 %   browse the breeding colony and the IACUC protocols (the Protocols,
 %   Assignments, Protocol use, Breeder pairs and Litters tabs), add or edit
-%   a pair, a litter or a protocol, set a protocol's approved number per
+%   a pair, a litter (with its pups) or a protocol, set a protocol's approved number per
 %   species, put a subject on a protocol and withdraw an assignment entered
 %   in error (Add colony record…, Ctrl+Shift+B; Edit, Ctrl+D; Withdraw,
 %   Ctrl+Delete);
@@ -106,10 +106,11 @@ classdef CarasLabDBApp < handle
         loadPrefs(obj)
         savePrefs(obj)
         w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
+        readFcn = pPupsSection(obj, parent)
     end
 
     methods (Static, Access = private)
-        out = pFormDialog(titleText, specs, headerText, acceptFcn)
+        out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight)
     end
 
     methods (Static)
@@ -117,6 +118,7 @@ classdef CarasLabDBApp < handle
         showShortcutHelp(fig, context)
         [action, v] = fieldChange(f, raw, isEdit, opts)
         [v, err] = parseNumber(txt)
+        [ids, problem] = pupIds(highest, n)
         [band, pctText] = weightBand(weightText, baselineText)
         t = wallClockTime(day, hh, mm, opts)
         a = fileAccess(mount, rel, opts)

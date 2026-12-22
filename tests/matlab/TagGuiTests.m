@@ -1934,6 +1934,116 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.press(m.Clear);
         end
 
+        function litterFormRegistersPups(tc)
+            % The litter form registers pups: with a new litter in one step
+            % (refused pups leave no litter, and the form keeps what was
+            % typed), and with a recorded one after its changes. Their ids
+            % are the next SUBJ-ID-0123 of the database, also when another
+            % subject takes one while the form is open.
+            w = tc.Fx.makeWorld("gui-pups", 0);
+            db = tc.Fx.Db;
+            q = @LabScratchDb.quote;
+            pair = "P-" + w.Key;
+            litter = "L-" + w.Key;
+            highest = double(tc.Fx.scalar("SELECT coalesce(max(right(subject_id, 4)::int), 0) AS v " + ...
+                "FROM lab.subject WHERE subject_id ~ '^SUBJ-ID-[0-9]{4}$'"));
+            ids = CarasLabDBApp.pupIds(highest, 5);         % the first is taken by another subject
+            db.addBreederPair(PairCode=pair, DamSubjectId=w.SubjectId);
+            projectName = string(tc.Fx.scalar("SELECT name AS v FROM lab.project WHERE project_id = " + ...
+                q(w.ProjectId) + "::uuid"));
+            nLitters = @() double(tc.Fx.scalar("SELECT count(*) AS v FROM lab.litter WHERE litter_id = " + q(litter)));
+            stored = @() string(tc.Fx.scalar("SELECT string_agg(concat_ws('|', s.subject_id, s.sex, " + ...
+                "s.date_of_birth, s.species_code, b.dam_subject_id, coalesce(b.birth_weight_g::text, '-')), " + ...
+                "';' ORDER BY s.subject_id COLLATE ""C"") AS v FROM lab.birth_event b " + ...
+                "JOIN lab.event e USING (event_id) JOIN lab.subject s USING (subject_id) " + ...
+                "WHERE b.litter_id = " + q(litter)));
+            tc.addTeardown(@() TagGuiTests.closeWindows("Add litter"));
+            tc.addTeardown(@() TagGuiTests.closeWindows("Edit litter"));
+
+            tc.chooseTab("litters");
+            obs = tc.withWindow("Add litter", ...
+                @() TagGuiTests.key(tc.App.Fig, "b", {'control', 'shift'}, char(2)), ...
+                @(f, obs) local_add(f, obs));
+            tc.verifyEqual(obs("ids"), ids(1:3), "the ids follow the highest in use");
+            tc.verifySubstring(obs("taken"), ids(2) + " to " + ids(4));
+            tc.verifyEqual(obs("idsNow"), ids(2:4), "an id taken meanwhile is not given again");
+            tc.verifyEqual(obs("kept"), ["F", "2.9"], "sex and weight stay in their row");
+            tc.verifySubstring(obs("refusal"), "give the species of the pups");
+            tc.verifyEqual(obs("littersAfterRefusal"), 0, "refused pups leave no litter");
+            rest = "2026-01-15|meriones_unguiculatus|" + w.SubjectId;
+            first = ids(2) + "|U|" + rest + "|-;" + ids(3) + "|F|" + rest + "|2.9;" + ids(4) + "|U|" + rest + "|-";
+            tc.verifyEqual(stored(), first);
+            m = tc.mainParts();
+            tc.verifySubstring(string(m.Status.Text), "3 pups registered: " + ids(2) + " to " + ids(4));
+
+            tc.selectRow("litters", litter);
+            obs = tc.withWindow("Edit litter", ...
+                @() TagGuiTests.key(tc.App.Fig, "d", {'control'}, char(4)), ...
+                @(f, obs) local_edit(f, obs));
+            tc.verifySubstring(obs("refusal"), "The changes of the litter itself are saved");
+            tc.verifyEqual(string(tc.Fx.scalar("SELECT n_pups::text AS v FROM lab.litter WHERE litter_id = " + ...
+                q(litter))), "6", "the count typed, not one worked out from the pups");
+            tc.verifyEqual(tc.Fx.rowHistoryCount("litter", "litter_id", litter), 1, ...
+                "the litter's change is written once");
+            tc.verifyEqual(stored(), first + ";" + ids(5) + "|U|" + rest + "|-");
+
+            function local_add(f, obs)
+                c = @(tag) findall(f, "Tag", tag);
+                tc.typeIn(local_field(f, "Litter id"), litter);
+                tc.chooseIn(local_field(f, "Pair"), pair);
+                born = findall(local_field(f, "Born on"), "Tag", "date");
+                born.Value = datetime(2026, 1, 15);
+                tc.typeIn(c("pups:count"), "3");
+                tc.chooseIn(c("pups:project"), projectName);
+                list = c("pups:table");
+                obs("ids") = string(list.Data(:, 1));
+                list.Data{2, 2} = 'F';
+                list.Data{2, 3} = '2.9';
+                db.addSubject(SubjectId=ids(1), ProjectId=w.ProjectId);
+                obs("taken") = local_refused(f);
+                obs("idsNow") = string(list.Data(:, 1));
+                obs("kept") = string(list.Data(2, 2:3));
+                obs("refusal") = local_refused(f);          % the pair has no sire: no species to take
+                obs("littersAfterRefusal") = nLitters();
+                sp = c("pups:species");
+                items = string(sp.Items);
+                tc.chooseIn(sp, items(contains(items, "(meriones_unguiculatus)")));
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+            end
+
+            function local_edit(f, obs)
+                c = @(tag) findall(f, "Tag", tag);
+                tc.typeIn(local_field(f, "Pups (as the record counts)"), "6");
+                tc.typeIn(c("pups:count"), "1");
+                tc.chooseIn(c("pups:project"), projectName);
+                setappdata(groot, "TagGuiTests_confirmAnswer", "Save");
+                obs("refusal") = local_refused(f);
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
+                sp = c("pups:species");
+                items = string(sp.Items);
+                tc.chooseIn(sp, items(contains(items, "(meriones_unguiculatus)")));
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+            end
+
+            function msg = local_refused(f)
+                %LOCAL_REFUSED Save, and the text of the alert it gives.
+                n = numel(TagGuiTests.alerts());
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                shown = TagGuiTests.alerts();
+                tc.assertNumElements(shown, n + 1, "one alert");
+                msg = string(shown(end).Message);
+                tc.dismissAlert(f);
+            end
+
+            function h = local_field(f, label)
+                %LOCAL_FIELD The control beside LABEL on a pFormDialog form.
+                lab = findall(f, "Type", "uilabel", "Text", char(label));
+                kids = lab.Parent.Children;
+                h = kids(arrayfun(@(k) k.Layout.Row(1) == lab.Layout.Row(1) && ...
+                    k.Layout.Column(1) == 2, kids));
+            end
+        end
+
         function subjectsTabShowsProjectBadges(tc)
             % Each project_id cell of the Subjects tab shows its project's
             % badge: an icon file holding exactly the text lab.project_badge
@@ -2042,6 +2152,19 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
             [~, err] = CarasLabDBApp.parseNumber("71,9");
             tc.verifySubstring(err, "comma");
+        end
+
+        function pupIdsAreFourDigitsInSequence(tc)
+            % CarasLabDBApp.pupIds: SUBJ-ID- and four digits after the
+            % highest in use; never a fifth digit, never one used again.
+            [ids, problem] = CarasLabDBApp.pupIds(0, 2);
+            tc.verifyEqual(ids, ["SUBJ-ID-0001"; "SUBJ-ID-0002"]);
+            tc.verifyEqual(problem, "");
+            tc.verifyEqual(CarasLabDBApp.pupIds(99, 1), "SUBJ-ID-0100");
+            tc.verifyEqual(CarasLabDBApp.pupIds(9997, 2), ["SUBJ-ID-9998"; "SUBJ-ID-9999"]);
+            [ids, problem] = CarasLabDBApp.pupIds(9998, 2);
+            tc.verifyEmpty(ids);
+            tc.verifySubstring(problem, "Only 1 subject id(s)");
         end
 
         function weightsAreBandedExactlyAsOnTheFormsPage(tc)
@@ -2828,6 +2951,8 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("Project ");
             TagGuiTests.closeWindows("Copy or move files");
             TagGuiTests.closeWindows("Copies of a file");
+            TagGuiTests.closeWindows("Add litter");
+            TagGuiTests.closeWindows("Edit litter");
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
             if ~isempty(tc.App) && isvalid(tc.App)
                 delete(tc.App);
