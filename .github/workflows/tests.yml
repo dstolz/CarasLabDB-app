@@ -1,10 +1,16 @@
-# The app's checks: its MATLAB files parsed with Octave (`matlab-syntax`) and
-# its MATLAB tests (tests/matlab: TagGuiTests, FileRecoveryTests, FileTransferTests, ChatTests, VersionTests) in MATLAB on
-# Linux, under Xvfb, against a PostgreSQL service (`matlab`). The client is the
-# submodule external/CarasLabDB-client, so every job checks it out. The
-# database tests need schema.sql and grants.sql of the server: dstolz/CarasLabDB
-# is checked out into the side folder `server` and named by
-# CARASLABDB_SERVER_DIR (a test input only; nothing of the app reads it).
+# The app's checks: its MATLAB files parsed with Octave (`matlab-syntax`), its
+# MATLAB tests (every test file of tests/matlab) in MATLAB on Linux, under
+# Xvfb, against a PostgreSQL service (`matlab`), and the database-free ones on
+# Windows (`matlab-windows`). The client is the submodule
+# external/CarasLabDB-client, so every job checks it out. The database tests
+# need schema.sql and grants.sql of the server: dstolz/CarasLabDB is checked
+# out into the side folder `server` and named by CARASLABDB_SERVER_DIR (a test
+# input only; nothing of the app reads it), at the branch of this run's name
+# when the server has one, else its default branch.
+#
+# TagGuiTests (the timer-driven GUI suite, nearly all of the run time) runs on
+# R2025a, the release the app is developed on, for a pull request, and on all
+# three releases for a push to main.
 
 name: tests
 on:
@@ -69,15 +75,42 @@ jobs:
       CARASLABDB_MTEST_HOST: localhost
       CARASLABDB_MTEST_PORT: "5432"
       CARASLABDB_SERVER_DIR: ${{ github.workspace }}/server
+      # What the screen showed when a GUI test failed (uploaded below).
+      TAGGUITESTS_ARTIFACT_DIR: ${{ github.workspace }}/gui-failures
+      TAGGUITESTS_FRAMEBUFFER: /tmp/xvfb/Xvfb_screen0
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
 
+      # A change that spans the repositories is tested together: push the
+      # same branch name to both. main is this repository's default branch and
+      # always takes the server's default branch.
+      - name: Choose the server branch
+        id: server
+        shell: bash
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          ref=""
+          if [ "$BRANCH" != "main" ]; then
+            rc=0
+            git ls-remote --exit-code --heads https://github.com/dstolz/CarasLabDB.git \
+              "refs/heads/$BRANCH" >/dev/null || rc=$?
+            case "$rc" in
+              0) ref="$BRANCH" ;;
+              2) ;;  # the server has no branch of that name
+              *) echo "::error::Could not ask the server repository for its branches ($rc)."; exit 1 ;;
+            esac
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Server schema from: ${ref:-the default branch}"
+
       - name: Check out the server, for its schema.sql and grants.sql
         uses: actions/checkout@v4
         with:
           repository: dstolz/CarasLabDB
+          ref: ${{ steps.server.outputs.ref }}
           path: server
 
       - name: Install the psql client and a virtual display
@@ -85,10 +118,20 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q postgresql-client xvfb
 
+      # -fbdir keeps the screen in a file, so it can be copied without asking
+      # the X server for anything. The last ten copies, one every 30 s, show
+      # what was on the screen when a run hung.
       - name: Start the virtual display
         run: |
-          Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+          mkdir -p /tmp/xvfb "$TAGGUITESTS_ARTIFACT_DIR"
+          Xvfb :99 -screen 0 1920x1080x24 -fbdir /tmp/xvfb >/dev/null 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          (
+            while sleep 30; do
+              cp "$TAGGUITESTS_FRAMEBUFFER" "$TAGGUITESTS_ARTIFACT_DIR/screen-$(date +%H%M%S).xwd" || true
+              ls -t "$TAGGUITESTS_ARTIFACT_DIR"/screen-*.xwd | tail -n +11 | xargs -r rm -f
+            done
+          ) >/dev/null 2>&1 &
 
       - name: Set up MATLAB
         uses: matlab-actions/setup-matlab@v3
@@ -101,4 +144,41 @@ jobs:
         uses: matlab-actions/run-command@v3
         timeout-minutes: 30
         with:
-          command: addpath("tests"); run_matlab_tests
+          command: >-
+            addpath("tests");
+            ${{ (github.event_name == 'pull_request' && matrix.release != 'R2025a')
+            && 'run_matlab_tests(Exclude="TagGuiTests")' || 'run_matlab_tests' }}
+
+      - name: Keep the screens of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-failures-${{ matrix.release }}
+          path: gui-failures
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The app is used on Windows, and the file code has branches of its own
+  # there (letter case, canonical and long paths). No database: the database
+  # tests are left out as they are on any computer without one.
+  matlab-windows:
+    name: MATLAB database-free tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up MATLAB
+        uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2025a
+          products: Database_Toolbox
+          cache: true
+
+      - name: Run the MATLAB tests that need no database
+        uses: matlab-actions/run-command@v3
+        timeout-minutes: 20
+        with:
+          command: addpath("tests"); run_matlab_tests(Exclude="TagGuiTests")

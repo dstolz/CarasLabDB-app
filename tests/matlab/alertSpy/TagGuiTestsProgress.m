@@ -15,6 +15,7 @@ classdef TagGuiTestsProgress < handle
         Real        % the real progress dialog
         Hook        % function handle, called as Hook(Real); [] for none
         ClosedAt = NaN   % posixtime when the app closed it; NaN while it is open
+        OpenedAt = NaN   % posixtime when the app opened it
     end
 
     properties (Dependent)
@@ -30,6 +31,7 @@ classdef TagGuiTestsProgress < handle
         function obj = TagGuiTestsProgress(real, hook)
             obj.Real = real;
             obj.Hook = hook;
+            obj.OpenedAt = posixtime(datetime("now"));
         end
 
         function v = get.CancelRequested(obj)

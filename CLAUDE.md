@@ -72,8 +72,11 @@ each with a version of its own.
   registers no tool with `labclient.Sync` and writes nothing to the client's
   outbox. It reads the computer's client settings and storage roots
   (`labclient.Settings`, `labclient.Roots`) only to find a mounted file.
-- Tests are run on Windows 11; no other platform is added unasked (CI runs the
-  Linux MATLAB job and the Octave syntax check only).
+- Tests are run on Windows 11; no other platform is added unasked. CI runs the
+  Octave syntax check, the MATLAB tests on Linux and the database-free ones on
+  Windows too. `TagGuiTests` runs on R2025a for a pull request and on all three
+  releases for a push to `main`. CI takes the server's schema from the server
+  branch named like the branch under test when there is one.
 - The SDK is used only as the submodule `external/matlab-ai-agent-sdk`. Never
   edit inside it; its pin moves by a commit of its own here, after
   `ChatTests` pass with the new commit (its APIs may change between commits).
@@ -313,7 +316,8 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
 
 ## Running things
 
-- **MATLAB tests**: `addpath("tests"); run_matlab_tests`, or, on Windows,
+- **MATLAB tests**: `addpath("tests"); run_matlab_tests`
+  (`Exclude="TagGuiTests"` leaves a class out), or, on Windows,
   `tests\Run-MatlabTests.ps1 [-Admin <login>] [-PrefDir <folder>] [Class[/methodPattern] ...]`:
   MATLAB then runs on a desktop that is never shown (`-Visible` to watch), with
   its own preferences folder, a log, a timeout, and exit 3 with an `ACTION
