@@ -28,9 +28,9 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
 %   tag of namespace ns; a bare token means tag:<token>. For example
 %       stage:raw -qc:fail topic:*
 %   becomes one clause
-%       artifact_id::text IN (SELECT entity_id FROM lab.fn_find_by_tags(
+%       artifact_id IN (SELECT f.entity_id::uuid FROM lab.fn_find_by_tags(
 %           'artifact', ARRAY['stage:raw', 'topic:*']::text[], NULL::text[],
-%           ARRAY['qc:fail']::text[], false))
+%           ARRAY['qc:fail']::text[], false) f)
 %   so the semantics are the database's own (lab.fn_find_by_tags gives the
 %   rows lab.fn_tag_match accepts, found once as a set), as in the
 %   CarasLabDB get* methods and the MCP server. Its last argument is always
@@ -185,9 +185,15 @@ function c = local_tagClause(tabDef, tagText, fnRef)
     end
     pk = tabDef.Columns(1);              % PK is always the first column (internal)
 
-    c = pk + "::text IN (SELECT entity_id FROM " + fnRef + "(" + ...
+    % The id is compared as it is stored (a uuid; a subject's is text), so the
+    % query can use the index on it.
+    idCast = "::uuid";
+    if kind == "subject"
+        idCast = "";
+    end
+    c = pk + " IN (SELECT f.entity_id" + idCast + " FROM " + fnRef + "(" + ...
         CarasLabDB.sqlLiteral(kind) + ", " + local_array(allOf) + ", NULL::text[], " + ...
-        local_array(noneOf) + ", false))";
+        local_array(noneOf) + ", false) f)";
 end
 
 function a = local_array(tokens)
