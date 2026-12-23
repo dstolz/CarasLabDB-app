@@ -131,7 +131,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
         end
         function shortcutHelp(tc)
             CarasLabDBApp.showShortcutHelp(tc.App.Fig, "main");
-            AppGallery.capture(tc.App.Fig, "05-shortcut-help");
+            list = findall(groot, "Type", "figure", "Tag", CarasLabDBApp.ShortcutsTag);
+            closer = onCleanup(@() delete(list(isvalid(list))));
+            AppGallery.capture(list(1), "05-shortcut-help");
         end
         function subjectEditor(tc)
             w = AppGallery.world();
@@ -167,7 +169,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
             group = findall(fig, "Type", "uitabgroup");
             group.SelectedTab = findall(fig, "Type", "uitab", "Tag", key);
             feval(group.SelectionChangedFcn, group, []);    % a choice made by code calls nothing
-            AppGallery.capture(fig, name);
+            % The tab's own part of the window, right of the filters: a table
+            % on a tab shown for the first time is drawn a while after the tab.
+            AppGallery.capture(fig, name, [0.32 0.97]);
         end
 
         function dialog(~, openFcn, name, prepare)
@@ -214,8 +218,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
             feval(list.CellEditCallback, list, []);
         end
 
-        function capture(f, name)
+        function capture(f, name, across)
             %CAPTURE Copy the screen and note where window F is on it.
+            %   ACROSS, [from to] as parts of the window's width, is where
+            %   something must be drawn before the picture is taken (the
+            %   whole width when left out).
+            if nargin < 3
+                across = [0 1];
+            end
             figure(f);
             folder = string(getenv("APPGALLERY_DIR"));
             screen = string(getenv("TAGGUITESTS_FRAMEBUFFER"));
@@ -232,11 +242,11 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
             while ~seen && toc(t0) < AppGallery.DrawLimit
                 drawnow;
                 pause(0.2);
-                seen = AppGallery.shown(screen, f);
+                seen = AppGallery.shown(screen, f, across);
             end
             if ~seen
-                fprintf("(picture %s: the window was not on the screen after %d s)\n", ...
-                    name, AppGallery.DrawLimit);
+                fprintf("(picture %s: nothing was drawn in the window's part [%g %g] after %d s)\n", ...
+                    name, across(1), across(2), AppGallery.DrawLimit);
             end
             t0 = tic;
             while toc(t0) < AppGallery.Settle
@@ -256,11 +266,12 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
             fprintf("Picture %s taken.\n", name);
         end
 
-        function tf = shown(screen, f)
+        function tf = shown(screen, f, across)
             %SHOWN Whether window F is drawn on the screen file SCREEN (an X window dump).
-            %   True when one of three rows across the window's place holds
-            %   more than one colour. A file that cannot be read as a dump
-            %   answers false; nothing here throws.
+            %   True when one of a dozen rows across the window's place, from
+            %   ACROSS(1) to ACROSS(2) of its width, holds more than one
+            %   colour. A file that cannot be read as a dump answers false;
+            %   nothing here throws.
             tf = false;
             try
                 fid = fopen(screen, "r", "ieee-be");
@@ -282,14 +293,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
                 end
                 p = f.Position;
                 whole = get(groot, "ScreenSize");
-                x0 = max(0, round(p(1) - 1));
+                x0 = max(0, round(p(1) - 1 + across(1) * p(3)));
                 y0 = max(0, round(whole(4) - (p(2) - 1) - p(4)));
-                x1 = min(width, round(p(1) - 1 + p(3)));
+                x1 = min(width, round(p(1) - 1 + across(2) * p(3)));
                 y1 = min(height, round(whole(4) - (p(2) - 1)));
                 if x1 - x0 < 2 || y1 - y0 < 2
                     return
                 end
-                for part = [0.25 0.5 0.75]
+                for part = 0.2:0.05:0.8
                     y = y0 + floor((y1 - y0) * part);
                     if fseek(fid, first + y * bytesPerLine + x0 * bytesPerPixel, "bof") ~= 0
                         return

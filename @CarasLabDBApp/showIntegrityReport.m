@@ -70,8 +70,8 @@ function showIntegrityReport(obj)
     detail = uitextarea(g, "Editable", "off", "Value", {''}, ...
         "Tooltip", "The selected finding in full; the text can be selected and copied");
 
-    foot = uigridlayout(g, [1 6]);
-    foot.ColumnWidth = {'1x', 144, 112, 92, 80, 90};
+    foot = uigridlayout(g, [1 7]);
+    foot.ColumnWidth = {'1x', 144, 112, 92, 98, 74, 90};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "Errors first. Select a row to read the whole finding.", ...
         "FontColor", [0.35 0.35 0.35]);
@@ -85,8 +85,11 @@ function showIntegrityReport(obj)
         "ButtonPushedFcn", @(~,~) onFind()), "find");
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Refresh", "Tooltip", "Run the check again (Ctrl+R)", ...
         "ButtonPushedFcn", @(~,~) reload()), "refresh");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "integrity")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "integrity")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.integrity", f)), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) delete(f));
 
@@ -104,6 +107,8 @@ function showIntegrityReport(obj)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "integrity");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.integrity", f);
         elseif key == "escape"
             delete(f);
         elseif key == "r" && ctrl

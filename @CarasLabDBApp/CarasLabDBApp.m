@@ -32,7 +32,8 @@ classdef CarasLabDBApp < handle
 %   every tool call and its result listed beside it (Ask…, Ctrl+Shift+A).
 %   The actions are in three rows above the tabs: Add, Selected row (a
 %   button that does not apply on the tab shown is disabled, and its tooltip
-%   says why), and Tools. Help (Ctrl+?) lists the shortcuts.
+%   says why), and Tools. Shortcuts (Ctrl+?) lists the keys, and Help (F1)
+%   opens the page of the window in the app's wiki, as in every window.
 %   Window geometry, connection (minus password), the active view toggle,
 %   and SQL history persist between sessions.
 %
@@ -68,10 +69,13 @@ classdef CarasLabDBApp < handle
 
     properties (Constant)
         Version = "27A"             % code version of the app: year and letter (the file VERSION)
+        HelpBase = "https://github.com/dstolz/CarasLabDB-app/wiki"  % the app's wiki (helpUrl)
+        ShortcutsTag = "CarasLabDBApp_shortcuts"    % Tag of the window that lists the shortcuts
     end
 
     properties (Constant, Access = private)
         PrefGroup = "CarasLabDBApp"
+        HelpBasePattern = "^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$"
         NumFilterRows = 4
         RowLimit = 5000             % safety cap on browse queries
     end
@@ -113,13 +117,17 @@ classdef CarasLabDBApp < handle
     end
 
     methods (Static, Access = private)
-        out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight)
+        out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic)
     end
 
     methods (Static)
         specs = eventFieldSpecs(eventType)
         showShortcutHelp(fig, context)
+        rows = shortcutRows(lines, always)
         f = iconFile(name)
+        url = helpUrl(topic, base)
+        ok = openHelp(topic, fig)
+        s = helpSettings(opts)
         b = withIcon(b, name)
         [enabled, tip, label] = rowAction(action, entity)
         [action, v] = fieldChange(f, raw, isEdit, opts)
@@ -457,7 +465,7 @@ classdef CarasLabDBApp < handle
             %   Ctrl+Shift+B Add a colony record (of the colony tab shown) ·
             %   Enter Apply filters (browse tabs) ·
             %   Ctrl+Enter Run (Custom SQL tab) · Escape Clear filters ·
-            %   Ctrl+? Shortcut list. Keep CarasLabDBApp.showShortcutHelp
+            %   Ctrl+? Shortcut list · F1 Help (web page). Keep CarasLabDBApp.showShortcutHelp
             %   ("main") in step with this list.
             mods  = string(evt.Modifier);
             ctrl  = any(mods == "control") || any(mods == "command");
@@ -472,6 +480,8 @@ classdef CarasLabDBApp < handle
             if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                     string(evt.Character) == "?")
                 CarasLabDBApp.showShortcutHelp(obj.Fig, "main");
+            elseif key == "f1"
+                obj.onHelp();
             elseif key == "return" && ctrl
                 if onSqlTab, obj.runCustomSQL(); end
             elseif key == "return"
@@ -531,6 +541,20 @@ classdef CarasLabDBApp < handle
                 b.Text = label;
                 b.Tooltip = tip;
                 b.Enable = matlab.lang.OnOffSwitchState(enabled);
+            end
+        end
+
+        function onHelp(obj, ~, ~)
+            %ONHELP Open the help page of the main window, or of the tab shown (F1).
+            d = obj.pCurrentTabDef();
+            topic = "app.main";
+            if isempty(d)
+                topic = "app.sql";
+            elseif ismember(d.Entity, ["protocol", "assignment", "usage", "pair", "litter"])
+                topic = "app.colony";
+            end
+            if CarasLabDBApp.openHelp(topic, obj.Fig)
+                obj.pStatus("Opened the help page in the web browser.");
             end
         end
 

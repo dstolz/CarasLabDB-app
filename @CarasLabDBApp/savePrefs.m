@@ -29,6 +29,11 @@ function savePrefs(obj)
         end
     end
 
+    try
+        p.Help = CarasLabDBApp.helpSettings();  % may have been set while the app was open
+    catch
+    end
+
     obj.Prefs = p;
 
     try

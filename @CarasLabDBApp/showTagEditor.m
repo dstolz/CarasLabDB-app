@@ -70,7 +70,7 @@ function showTagEditor(obj, kind, entityId)
 
     % ---- window ---------------------------------------------------------
     f = uifigure("Name", "Tags · " + kind + " " + entityId, ...
-        "Position", local_center(700, 440), "WindowStyle", "modal", ...
+        "Position", local_center(780, 440), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e));
     g = uigridlayout(f, [5 1]);
     g.RowHeight = {22, '1x', 30, 22, 30};
@@ -116,14 +116,17 @@ function showTagEditor(obj, kind, entityId)
 
     hint = uilabel(g, "Text", "", "FontColor", [0.35 0.35 0.35]);
 
-    foot = uigridlayout(g, [1 4]);
-    foot.ColumnWidth = {'1x', 92, 80, 90};
+    foot = uigridlayout(g, [1 5]);
+    foot.ColumnWidth = {'1x', 92, 98, 74, 90};
     foot.Padding = [0 0 0 0];
     status = uilabel(foot, "Text", "");
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Refresh", "Tooltip", "Reload the tags from the database (Ctrl+R)", ...
         "ButtonPushedFcn", @(~,~) reload()), "refresh");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "tags")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "tags")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.tags", f)), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) uiresume(f));
 
@@ -152,6 +155,8 @@ function showTagEditor(obj, kind, entityId)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "tags");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.tags", f);
         elseif key == "escape"
             uiresume(f);
         elseif key == "return" && ctrl

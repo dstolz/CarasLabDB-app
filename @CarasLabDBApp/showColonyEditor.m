@@ -79,6 +79,7 @@ function local_record(obj, kind, isEdit, key)
     switch kind
         case "pair"
             what = "breeder pair";
+            topic = "app.colony.pair";
             keyArg = "PairCode"; keyCol = "pair_code"; keyLabel = "Pair code";
             fields = [ ...
                 local_spec("DamSubjectId", "dam_subject_id", "Dam (subject id)", "text"), ...
@@ -89,6 +90,7 @@ function local_record(obj, kind, isEdit, key)
             readFcn = @() db.getBreederPairs(PairCode=key);
         case "litter"
             what = "litter";
+            topic = "app.colony.litter";
             keyArg = "LitterId"; keyCol = "litter_id"; keyLabel = "Litter id";
             pairs = strings(1, 0);
             try
@@ -108,6 +110,7 @@ function local_record(obj, kind, isEdit, key)
             readFcn = @() db.getLitters(LitterId=key);
         otherwise
             what = "protocol";
+            topic = "app.colony.protocol";
             keyArg = "Code"; keyCol = "code"; keyLabel = "Protocol code";
             fields = [ ...
                 local_spec("Title", "title", "Title", "text"), ...
@@ -156,9 +159,9 @@ function local_record(obj, kind, isEdit, key)
     reloadForm = false;                 % someone else changed it: open the form again
     if kind == "litter"
         res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept, ...
-            @(panel) obj.pPupsSection(panel), 320);
+            @(panel) obj.pPupsSection(panel), 320, topic);
     else
-        res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
+        res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept, [], 0, topic);
     end
     % A litter's changes can be saved and its pups refused: the form is then
     % still open, and closing it does not undo what was saved.
@@ -346,7 +349,8 @@ function local_limit(obj, code)
 
     done = "";
     reloadForm = false;                 % someone else changed it: open the form again
-    res = CarasLabDBApp.pFormDialog("Approved numbers of " + code, fields, header, @accept);
+    res = CarasLabDBApp.pFormDialog("Approved numbers of " + code, fields, header, @accept, ...
+        [], 0, "app.colony.limit");
     if res.OK && reloadForm
         local_limit(obj, code);
         return
@@ -472,7 +476,8 @@ function local_assign(obj, subjectId)
     if ~isempty(inForce), fields(2).Value = labels(inForce); end
 
     done = "";
-    res = CarasLabDBApp.pFormDialog("Assign a protocol", fields, header, @accept);
+    res = CarasLabDBApp.pFormDialog("Assign a protocol", fields, header, @accept, ...
+        [], 0, "app.colony.assign");
     if res.OK && strlength(done) > 0
         obj.pStatus(done);
         obj.refreshActiveTab();
@@ -535,7 +540,8 @@ function local_withdraw(obj, assignmentId)
     fields = local_spec("Reason", "", "Why it was entered in error", "textarea");
 
     done = false;
-    res = CarasLabDBApp.pFormDialog("Withdraw an assignment", fields, header, @accept);
+    res = CarasLabDBApp.pFormDialog("Withdraw an assignment", fields, header, @accept, ...
+        [], 0, "app.colony.withdraw");
     if res.OK && done
         obj.pStatus("Assignment " + assignmentId + " (" + sid + " on " + code + ") withdrawn.");
         obj.refreshActiveTab();

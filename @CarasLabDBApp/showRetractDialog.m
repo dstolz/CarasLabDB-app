@@ -87,12 +87,15 @@ function showRetractDialog(obj, kind, entityId)
         "Placeholder", "Why this " + kind + " should never have been recorded", ...
         "Tooltip", "Stored with the retraction. Typing here writes nothing: press Retract.");
 
-    foot = uigridlayout(g, [1 4]);
-    foot.ColumnWidth = {'1x', 80, 100, 100};
+    foot = uigridlayout(g, [1 5]);
+    foot.ColumnWidth = {'1x', 98, 74, 100, 100};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "retract")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "retract")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.retract", f)), "help");
     uibutton(foot, "Text", "Cancel", "Tooltip", "Cancel: nothing is written (Esc)", ...
         "ButtonPushedFcn", @(~,~) uiresume(f));
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Retract", "FontWeight", "bold", ...
@@ -124,6 +127,8 @@ function showRetractDialog(obj, kind, entityId)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "retract");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.retract", f);
         elseif key == "escape"
             uiresume(f);
         elseif key == "s" && ctrl

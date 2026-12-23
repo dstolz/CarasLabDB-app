@@ -50,7 +50,7 @@ function nRecorded = showFileAccessDialog(obj, artifactId)
     rootNames = local_text(roots.name);
     mountTyped = false;                 % the person typed or chose the mount here
 
-    f = uifigure("Name", "File location", "Position", local_center(820, 520), ...
+    f = uifigure("Name", "File location", "Position", local_center(910, 520), ...
         "WindowStyle", "modal", "KeyPressFcn", @(~,e) onKey(e));
     g = uigridlayout(f, [6 1]);
     g.RowHeight = {28, 54, 150, 28, '1x', 30};
@@ -93,15 +93,18 @@ function nRecorded = showFileAccessDialog(obj, artifactId)
     details = uitextarea(g, "Tag", "detailsText", "Editable", "off", "Visible", "off", ...
         "Value", {''}, "Tooltip", "Technical details; the text can be selected and copied");
 
-    foot = uigridlayout(g, [1 5]);
-    foot.ColumnWidth = {'1x', 190, 80, 90, 150};
+    foot = uigridlayout(g, [1 6]);
+    foot.ColumnWidth = {'1x', 190, 98, 74, 90, 150};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "FontColor", GREY, "Text", "Nothing is changed by this window.");
     uicheckbox(foot, "Text", "Show technical details", "Tag", "details", ...
         "Tooltip", "Show the ids, paths and checks behind the message above", ...
         "ValueChangedFcn", @(src,~) set(details, "Visible", matlab.lang.OnOffSwitchState(src.Value)));
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "fileaccess")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "fileaccess")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.files.locate", f)), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) uiresume(f));
     findBtn = CarasLabDBApp.withIcon(uibutton(foot, "Text", "Find this file", "Tag", "find", "FontWeight", "bold", ...
@@ -127,6 +130,8 @@ function nRecorded = showFileAccessDialog(obj, artifactId)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "fileaccess");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.files.locate", f);
         elseif key == "escape"
             uiresume(f);
         elseif key == "f" && ctrl

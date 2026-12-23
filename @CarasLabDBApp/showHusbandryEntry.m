@@ -156,12 +156,15 @@ function showHusbandryEntry(obj)
         "written. Numbers use a period (71.9). Nothing is saved until you press Save.", ...
         "FontColor", [0.35 0.35 0.35]);
 
-    foot = uigridlayout(g, [1 4]);
-    foot.ColumnWidth = {'1x', 80, 90, 90};
+    foot = uigridlayout(g, [1 5]);
+    foot.ColumnWidth = {'1x', 98, 74, 90, 90};
     foot.Padding = [0 0 0 0];
     countLbl = uilabel(foot, "Text", "");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "husbandry")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "husbandry")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.husbandry", f)), "help");
     uibutton(foot, "Text", "Cancel", "Tooltip", "Close without saving (Esc)", ...
         "ButtonPushedFcn", @(~,~) onCancel());
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Save", "FontWeight", "bold", ...
@@ -189,6 +192,8 @@ function showHusbandryEntry(obj)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "husbandry");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.husbandry", f);
         elseif key == "escape"
             onCancel();
         elseif key == "s" && ctrl

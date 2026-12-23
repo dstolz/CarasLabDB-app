@@ -1,0 +1,1 @@
+This wiki describes the app as its repository has it; where they differ, the [repository](https://github.com/dstolz/CarasLabDB-app) is right. The pages are kept in its `wiki/` folder: change them there. · [CarasLabDB wiki](https://github.com/dstolz/CarasLabDB/wiki) · [CarasLabDB-client wiki](https://github.com/dstolz/CarasLabDB-client/wiki)

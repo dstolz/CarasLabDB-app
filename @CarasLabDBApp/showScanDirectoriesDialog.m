@@ -260,14 +260,17 @@ function showScanDirectoriesDialog(obj)
     hg.Padding = [4 4 4 4];
     heldTbl = uitable(hg, "RowName", {}, "ColumnSortable", false, "Tag", "scan:held");
 
-    foot = uigridlayout(g, [1 4]);
-    foot.ColumnWidth = {'1x', 92, 80, 90};
+    foot = uigridlayout(g, [1 5]);
+    foot.ColumnWidth = {'1x', 92, 98, 74, 90};
     foot.Padding = [0 0 0 0];
     statusLbl = uilabel(foot, "Text", "", "Tag", "scan:status", "FontColor", [0.35 0.35 0.35]);
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Refresh", "Tooltip", "Reload the list, its runs and held files (Ctrl+R)", ...
         "ButtonPushedFcn", @(~,~) onRefresh()), "refresh");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "scandirs")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "scandirs")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.scandirs", f)), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) onClose());
 
@@ -302,6 +305,8 @@ function showScanDirectoriesDialog(obj)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "scandirs");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.scandirs", f);
         elseif key == "escape"
             onClose();
         elseif key == "s" && ctrl

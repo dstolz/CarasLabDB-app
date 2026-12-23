@@ -35,7 +35,8 @@ app = startCarasLabDBApp(db);   %#ok<NASGU>
 %    (edit, tags, variables, its file, retract) and Tools (copy or move files,
 %    directory searches, integrity, the chat, and refresh / export of the tab
 %    shown). Rest the pointer on a button to read what it does and its
-%    shortcut; Help (Ctrl+?) lists the shortcuts.
+%    shortcut; Shortcuts (Ctrl+?) lists them, and Help (F1) opens the page of the
+%    window in the app's wiki.
 %  * Quick subject search (substring or regex) plus up to four column filters
 %    with Exact / Contains / Regex / Range modes (regex uses Postgres ~*).
 %  * Toggle "Active only" to switch between the *_active views and full history.

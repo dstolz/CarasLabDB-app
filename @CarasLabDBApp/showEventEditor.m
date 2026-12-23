@@ -65,7 +65,8 @@ function showEventEditor(obj, mode, eventType, eventId)
         if strlength(eventType) == 0
             pick = CarasLabDBApp.pFormDialog("New event — choose type", ...
                 struct("Key","Type", "Label","Event type", "Type","enum", ...
-                       "Choices", {types}, "Value", ""));
+                       "Choices", {types}, "Value", ""), ...
+                "", [], [], 0, "app.event.add");
             if ~pick.OK || strlength(pick.Values.Type) == 0
                 return
             end
@@ -76,7 +77,8 @@ function showEventEditor(obj, mode, eventType, eventId)
         idx = find([fields.Key] == "OccurredAt", 1);
         fields(idx).Value = datetime("now", "TimeZone", "local");
 
-        res = CarasLabDBApp.pFormDialog("Add " + eventType + " event", fields, "", @acceptNew);
+        res = CarasLabDBApp.pFormDialog("Add " + eventType + " event", fields, "", @acceptNew, ...
+            [], 0, "app.event.add");
         if ~res.OK
             warnUnanswered();
             return
@@ -136,7 +138,8 @@ function showEventEditor(obj, mode, eventType, eventId)
             headerText = headerText + "  ·  RETRACTED (a correction restores it)";
         end
         res = CarasLabDBApp.pFormDialog("Supersede " + eventType + " event (correction)", ...
-            fields, headerText, @acceptCorrection);
+            fields, headerText, @acceptCorrection, ...
+            [], 0, "app.event.supersede");
         if ~res.OK
             warnUnanswered();
             return

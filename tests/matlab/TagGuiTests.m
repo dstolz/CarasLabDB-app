@@ -114,6 +114,8 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             setappdata(groot, "TagGuiTests_confirmHook", []);
             setappdata(groot, "TagGuiTests_progressHook", []);
             setappdata(groot, "TagGuiTests_progressDialogs", {});
+            setappdata(groot, "TagGuiTests_web", []);
+            setappdata(groot, "TagGuiTests_webStat", []);
             % A window that nothing answers (a modal dialog the test did not
             % expect) would otherwise block the whole run.
             watchdog = timer("StartDelay", TagGuiTests.TimeLimit, ...
@@ -489,9 +491,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 obs("listedAfterReload") = TagGuiTests.listed(ed);
                 setappdata(groot, "TagGuiTests_alerts", []);
                 TagGuiTests.key(ed.Fig, "slash", ctrl, '?');
-                a = TagGuiTests.alerts();
-                obs("help") = strjoin([a.Message], newline);
-                tc.dismissAlert(ed.Fig);
+                obs("help") = TagGuiTests.shortcutText();
                 TagGuiTests.key(ed.Fig, "escape", {});
                 obs("escResumed") = TagGuiTests.resumed(ed.Fig);
             end
@@ -608,13 +608,16 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             % takes Ctrl+T, and Ctrl+Shift+T reaches the same action.
             m = tc.mainParts();
             TagGuiTests.key(m.Fig, "slash", {'control'}, '?');
-            a = TagGuiTests.alerts();
-            tc.assertNumElements(a, 1);
-            tc.verifyEqual(a.Title, "Keyboard shortcuts");
-            tc.verifySubstring(a.Message, "Ctrl+T           Tags of the selected row");
-            lines = splitlines(a.Message);
-            tc.verifyEqual(nnz(contains(lines, "Ctrl+T")), 1, "Ctrl+T is listed once");
-            tc.dismissAlertDialog(m.Fig);
+            tc.verifyEmpty(TagGuiTests.alerts(), "the list is a window of its own, not an alert");
+            rows = tc.shortcutList();
+            tc.verifyEqual(rows(rows(:, 1) == "Ctrl+T", 2), "Tags of the selected row");
+            tc.verifyEqual(nnz(contains(rows(:, 1), "Ctrl+T")), 1, "Ctrl+T is listed once");
+            gap = find(all(rows == "", 2), 1);
+            tc.assertNotEmpty(gap, "an empty row parts the keys from the notes");
+            tc.verifyEqual(rows(gap - 2:gap - 1, 1), ["F1"; "Ctrl+?"], ...
+                "what every window has ends the keys, before the notes");
+            tc.verifyEqual(rows(gap + 1, :), ["Tags filter:", "stage:raw -qc:fail topic:*"], ...
+                "a note with a label keeps it in the first column");
             setappdata(groot, "TagGuiTests_alerts", []);
             tc.chooseTab("artifacts");
             m.Tables.artifacts.Selection = [];
@@ -634,12 +637,10 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 tc.verifyNumElements(findall(m.Fig, "Type", "uibutton", "Text", txt), 1, txt);
             end
             TagGuiTests.key(m.Fig, "slash", {'control'}, '?');
-            a = TagGuiTests.alerts();
-            tc.assertNumElements(a, 1);
-            for shortcut = ["Ctrl+L ", "Ctrl+Delete ", "Ctrl+Shift+F ", "Ctrl+O ", "Ctrl+H ", "Ctrl+I ", "Ctrl+D ", "Ctrl+E ", "Ctrl+Shift+P ", "Ctrl+M ", "Ctrl+Shift+C "]
-                tc.verifySubstring(a.Message, shortcut);
+            rows = tc.shortcutList();
+            for shortcut = ["Ctrl+L", "Ctrl+Delete", "Ctrl+Shift+F", "Ctrl+O", "Ctrl+H", "Ctrl+I", "Ctrl+D", "Ctrl+E", "Ctrl+Shift+P", "Ctrl+M", "Ctrl+Shift+C"]
+                tc.verifyEqual(nnz(rows(:, 1) == shortcut), 1, shortcut);
             end
-            tc.dismissAlertDialog(m.Fig);
         end
 
         function actionsAreGroupedInNamedRows(tc)
@@ -649,7 +650,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             % Every button has an icon and a tooltip that says its shortcut.
             fig = tc.App.Fig;
             tc.verifyEqual(tc.actionRow("actions:add"), ["Add", "Add Project", "Add Subject", ...
-                "Add Session", "Add Event", "Add colony record…", "Husbandry…", "Help"]);
+                "Add Session", "Add Event", "Add colony record…", "Husbandry…", "Shortcuts", "Help"]);
             tc.verifyEqual(tc.actionRow("actions:row"), ["Selected row", "Edit / Supersede", "Tags…", ...
                 "Variables…", "Its file", "Locate file…", "Copy of…", "File disposition…", "Retract…"]);
             tc.verifyEqual(tc.actionRow("actions:tools"), ["Tools", "Copy / move files…", ...
@@ -657,9 +658,54 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 "Active only"]);
             for b = reshape(findall(fig, "Type", "uibutton"), 1, [])
                 tc.verifyNotEmpty(b.Icon, string(b.Text) + " has an icon");
-                tc.verifyMatches(string(b.Tooltip), "\((Ctrl\+.+|Enter|Esc)\)", ...
+                tc.verifyMatches(string(b.Tooltip), "\((Ctrl\+.+|Enter|Esc|F1)\)", ...
                     string(b.Text) + " says its shortcut");
             end
+        end
+
+        function helpOpensThePageOfTheWindow(tc)
+            % Help and F1 hand the browser the page of the window shown (the
+            % alertSpy's web stands in for the browser: none opens here). A
+            % browser that does not open, and help switched off, are said.
+            tc.Fx.makeWorld("gui-help", 0);         % an animal for the husbandry sheet
+            m = tc.mainParts();
+            opened = @() reshape(string(getappdata(groot, "TagGuiTests_web")), 1, []);
+            help = findall(m.Fig, "Type", "uibutton", "Text", "Help");
+            tc.assertNumElements(help, 1);
+            tc.chooseTab("subjects");
+            tc.press(help);
+            tc.verifyEqual(opened(), CarasLabDBApp.helpUrl("app.main"));
+            tc.verifyTrue(startsWith(opened(), CarasLabDBApp.HelpBase + "/"));
+            tc.verifySubstring(string(m.Status.Text), "Opened the help page");
+            tc.chooseTab("litters");
+            TagGuiTests.key(m.Fig, "f1", {});
+            tc.chooseTab("sql");
+            TagGuiTests.key(m.Fig, "f1", {});
+            tc.verifyEqual(opened(), [CarasLabDBApp.helpUrl("app.main"), ...
+                CarasLabDBApp.helpUrl("app.colony"), CarasLabDBApp.helpUrl("app.sql")]);
+            tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, ~) TagGuiTests.key(f, "f1", {}));
+            pages = opened();
+            tc.verifyEqual(pages(end), CarasLabDBApp.helpUrl("app.husbandry"), "a dialog opens its own page");
+            tc.verifyEmpty(TagGuiTests.alerts());
+
+            setappdata(groot, "TagGuiTests_webStat", 1);
+            TagGuiTests.key(m.Fig, "f1", {});
+            a = TagGuiTests.alerts();
+            tc.assertNumElements(a, 1);
+            tc.verifySubstring(a.Message, "could not be opened");
+            tc.verifySubstring(a.Message, CarasLabDBApp.helpUrl("app.sql"));
+            tc.dismissAlertDialog(m.Fig);
+
+            CarasLabDBApp.helpSettings(Enabled=false);
+            tc.addTeardown(@() CarasLabDBApp.helpSettings(Enabled=true));
+            n = numel(opened());
+            TagGuiTests.key(m.Fig, "f1", {});
+            tc.verifyNumElements(opened(), n, "nothing is opened while help is switched off");
+            a = TagGuiTests.alerts();
+            tc.assertNumElements(a, 2);
+            tc.verifySubstring(a(2).Message, "switched off");
+            tc.dismissAlertDialog(m.Fig);
         end
 
         function actionsThatDoNotApplyOnATabAreDisabled(tc)
@@ -2441,11 +2487,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
 
             setappdata(groot, "TagGuiTests_alerts", []);
             TagGuiTests.key(m.Fig, "slash", {'control'}, '?');
-            a = TagGuiTests.alerts();
-            tc.assertNumElements(a, 1);
-            tc.verifySubstring(a.Message, "Ctrl+Shift+D ");
-            tc.verifySubstring(a.Message, "Ctrl+D ");
-            tc.dismissAlertDialog(m.Fig);
+            rows = tc.shortcutList();
+            tc.verifyEqual(nnz(rows(:, 1) == "Ctrl+Shift+D"), 1);
+            tc.verifyEqual(nnz(rows(:, 1) == "Ctrl+D"), 1);
 
             function local_look(tc, f, obs)
                 notice = findall(f, "Tag", "scan:notice");
@@ -2467,9 +2511,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 obs("columns") = string(list.Data.Properties.VariableNames);
                 setappdata(groot, "TagGuiTests_alerts", []);
                 TagGuiTests.key(f, "slash", {'control'}, '?');
-                shown = TagGuiTests.alerts();
-                obs("help") = strjoin([strings(1, 0), shown.Message], newline);
-                tc.dismissAlert(f);
+                obs("help") = TagGuiTests.shortcutText();
                 setappdata(groot, "TagGuiTests_alerts", []);
                 TagGuiTests.key(f, "escape", {});
                 obs("escResumed") = TagGuiTests.resumed(f);
@@ -2903,6 +2945,23 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
         end
 
+        function rows = shortcutList(tc)
+            %SHORTCUTLIST The rows of the list of shortcuts that is open (keys, what they do); closes it.
+            %   The list is a window of its own, over the window it belongs
+            %   to. Nothing is pressed in it: its table is read and the
+            %   window deleted, as its Close button does.
+            f = findall(groot, "Type", "figure", "Tag", CarasLabDBApp.ShortcutsTag);
+            tc.assertNumElements(f, 1, "the list of shortcuts is open, once");
+            tc.verifyEqual(string(f.Name), "Keyboard shortcuts");
+            list = findall(f, "Type", "uitable");
+            tc.assertNumElements(list, 1);
+            tc.verifyEqual(reshape(string(list.ColumnName), 1, []), ["Keys", "What they do"]);
+            rows = string(list.Data);
+            tc.verifyNumElements(findall(f, "Type", "uibutton", "Text", "Close"), 1);
+            delete(f);
+            drawnow;
+        end
+
         function texts = actionRow(tc, tag)
             %ACTIONROW The texts of one row of the main window's actions, from the left ("" left out).
             g = findall(tc.App.Fig, "Type", "uigridlayout", "Tag", tag);
@@ -3156,6 +3215,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("Add litter");
             TagGuiTests.closeWindows("Edit litter");
             TagGuiTests.closeWindows("Approved numbers");
+            TagGuiTests.closeWindows("Daily husbandry");
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
             if ~isempty(tc.App) && isvalid(tc.App)
                 delete(tc.App);
@@ -3578,6 +3638,22 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         function f = findEditor()
             f = findall(groot, "Type", "figure");
             f = f(startsWith(string({f.Name}), "Tags "));
+        end
+
+        function text = shortcutText()
+            %SHORTCUTTEXT The open list of shortcuts, a line "keys what they do" for each row; closes it.
+            %   "" when no list is open. For a timer's callback, where a
+            %   failed assertion would be lost: the caller's test judges the text.
+            text = "";
+            f = findall(groot, "Type", "figure", "Tag", CarasLabDBApp.ShortcutsTag);
+            if isempty(f)
+                return
+            end
+            list = findall(f(1), "Type", "uitable");
+            rows = string(list.Data);
+            text = strjoin(rows(:, 1) + " " + rows(:, 2), newline);
+            delete(f);
+            drawnow;
         end
 
         function tf = resumed(f)

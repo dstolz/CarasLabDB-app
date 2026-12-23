@@ -79,15 +79,18 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
     noteEf = uieditfield(noteRow, "text", "Tag", "note", ...
         "Placeholder", "kept with the copy record, e.g. backup before the clean-up");
     statusLbl = uilabel(g, "Tag", "status", "FontColor", GREY, "Text", "");
-    foot = uigridlayout(g, [1 5]);
-    foot.ColumnWidth = {'1x', 92, 80, 90, 150};
+    foot = uigridlayout(g, [1 6]);
+    foot.ColumnWidth = {'1x', 92, 98, 74, 90, 150};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "FontColor", GREY, "Text", ...
         "Marking adds one permanent record; no file and no other record changes.");
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Refresh", "Tooltip", "Read everything again (Ctrl+R)", ...
         "ButtonPushedFcn", @(~,~) reload()), "refresh");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "copies")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "copies")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.files.copies", f)), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", "ButtonPushedFcn", @(~,~) uiresume(f));
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Mark as copy…", "Tag", "mark", "FontWeight", "bold", ...
         "Tooltip", "Record the copy between this file and the selected record (Ctrl+S); asks first", ...
@@ -113,6 +116,8 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
         key = string(e.Key);
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "copies");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.files.copies", f);
         elseif key == "escape"
             uiresume(f);
         elseif key == "s" && ctrl
