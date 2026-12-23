@@ -3235,7 +3235,173 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         end
     end
 
+    % =====================================================================
+    % The daily husbandry grid
+    % =====================================================================
+    methods (Test)
+        function husbandrySheetIsStoredOnceHoweverOftenSaved(tc)
+            % Two weights typed and saved, the answer to the commit lost: the
+            % app says the database holds them, and Save pressed again on the
+            % same grid sends the same ids, so there are still two events.
+            % Then the grid closes and says what was recorded.
+            [w, ids] = tc.husbandryWorld("gui-sheet");
+            conn = tc.openOnLosingConnection();
+            setappdata(groot, "TagGuiTests_confirmAnswer", "Save");
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("title"), "Save reported an error");
+            tc.verifySubstring(obs("message"), "No reading is written twice");
+            tc.verifySubstring(obs("message"), ids(1));
+            tc.verifyEqual(obs("afterFirst"), ids(1) + "|71.9;" + ids(2) + "|68.2", ...
+                "stored, though the answer was lost");
+            tc.verifyTrue(obs("open"), "the grid stays open");
+            tc.verifyEqual(tc.storedWeights(ids), ids(1) + "|71.9;" + ids(2) + "|68.2", ...
+                "pressing Save again writes nothing more");
+            m = tc.mainParts();
+            tc.verifySubstring(string(m.Status.Text), "Recorded 2 husbandry event(s)");
+
+            function local_steps(f, obs)
+                tc.typeWeight(f, ids(1), "71.9");
+                tc.typeWeight(f, ids(2), "68.2");
+                conn.LoseNext = true;
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                a = TagGuiTests.alerts();
+                tc.assertNumElements(a, 1);
+                obs("title") = a.Title;
+                obs("message") = a.Message;
+                obs("afterFirst") = tc.storedWeights(ids);
+                obs("open") = ~TagGuiTests.resumed(f);
+                tc.dismissAlert(f);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+            end
+        end
+
+        function husbandrySheetThatDiffersIsShownAndNothingOverwritten(tc)
+            % The sheet is stored (its answer lost), then a number is changed
+            % on the screen and Save pressed: the stored reading is shown
+            % against the screen's, and nothing is written.
+            [~, ids] = tc.husbandryWorld("gui-differs");
+            conn = tc.openOnLosingConnection();
+            setappdata(groot, "TagGuiTests_confirmHook", @() TagGuiTests.answerHusbandry());
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("title"), "Already recorded");
+            tc.verifySubstring(obs("message"), ids(1) + ":  stored 71.9 g");
+            tc.verifySubstring(obs("message"), "on the screen 81.9 g");
+            tc.verifySubstring(obs("message"), "Nothing was written now");
+            tc.verifyTrue(obs("open"), "Keep editing leaves the grid open");
+            tc.verifyEqual(tc.storedWeights(ids), ids(1) + "|71.9", "the stored reading stands");
+            tc.verifyEqual(double(tc.Fx.scalar("SELECT count(*) AS v FROM lab.event WHERE " + ...
+                "event_type = 'husbandry' AND subject_id = " + LabScratchDb.quote(ids(1)))), 1);
+
+            function local_steps(f, obs)
+                tc.typeWeight(f, ids(1), "71.9");
+                conn.LoseNext = true;
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                tc.dismissAlert(f);
+                tc.typeWeight(f, ids(1), "81.9");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                log = getappdata(groot, "TagGuiTests_confirms");
+                obs("title") = log(end).Title;
+                obs("message") = log(end).Message;
+                obs("open") = ~TagGuiTests.resumed(f);
+            end
+        end
+
+        function husbandryWeightsAreColouredAtTheBandsBoundaries(tc)
+            % Against a baseline of 100, as text typed: orange below 85%,
+            % red at 80% or lower, exactly, by the cell's style.
+            [~, ids] = tc.husbandryWorld("gui-bands");
+            tc.Fx.Db.setVariable("subject", ids(1), "baseline weight", 100, Units="g");
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("bands"), ["critical"; "critical"; "low"; "low"; "none"], ...
+                "79.9, 80, 80.1, 84.9 and 85 of 100");
+            tc.verifyEmpty(tc.storedWeights(ids(1)), "nothing is written by typing");
+
+            function local_steps(f, obs)
+                look = CarasLabDBApp.themeColors(f);
+                texts = ["79.9", "80", "80.1", "84.9", "85"];
+                bands = strings(numel(texts), 1);
+                for i = 1:numel(texts)
+                    r = tc.typeWeight(f, ids(1), texts(i));
+                    bands(i) = TagGuiTests.bandOf(findall(f, "Type", "uitable"), r, look);
+                end
+                obs("bands") = bands;
+            end
+        end
+
+        function husbandryDateNotSetIsRefused(tc)
+            % No date: the save is refused before anything is sent, and
+            % nothing is asked.
+            [~, ids] = tc.husbandryWorld("gui-nodate");
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("message"), "Choose the date.");
+            tc.verifyTrue(obs("open"));
+            tc.verifyEmpty(getappdata(groot, "TagGuiTests_confirms"), "nothing was asked");
+            tc.verifyEmpty(tc.storedWeights(ids(1)), "nothing was written");
+
+            function local_steps(f, obs)
+                tc.typeWeight(f, ids(1), "71.9");
+                picker = findall(f, "Type", "uidatepicker");
+                picker.Value = NaT;
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                a = TagGuiTests.alerts();
+                tc.assertNumElements(a, 1);
+                obs("message") = a.Message;
+                obs("open") = ~TagGuiTests.resumed(f);
+                tc.dismissAlert(f);
+            end
+        end
+    end
+
     methods (Access = private)
+        function [w, ids] = husbandryWorld(tc, prefix)
+            %HUSBANDRYWORLD Two animals of a test's own, without husbandry events.
+            w = tc.Fx.makeWorld(prefix, 0);
+            second = w.SubjectId + "-B";
+            tc.Fx.Db.addSubject(SubjectId=second, ProjectId=w.ProjectId, ...
+                SpeciesCode="meriones_unguiculatus");
+            ids = [w.SubjectId, second];
+        end
+
+        function conn = openOnLosingConnection(tc)
+            %OPENONLOSINGCONNECTION Open the app again on a connection that can lose a commit's answer.
+            delete(tc.App);
+            conn = TagGuiTestsLostAnswer(tc.Fx.Db.Connection);
+            db = CarasLabDB(Connection=conn, PersonId=tc.Fx.Db.CurrentPersonId);
+            tc.addTeardown(@() delete(db));
+            tc.App = CarasLabDBApp(db);
+        end
+
+        function r = typeWeight(tc, f, subject, text)
+            %TYPEWEIGHT Put TEXT in SUBJECT's Weight (g) cell of the husbandry grid; R is the row.
+            %   The data is set and the grid's CellEditCallback called, as an
+            %   edit does: matlab.uitest has no gesture for typing in a cell
+            %   that the other tests use.
+            list = findall(f, "Type", "uitable");
+            r = find(string(list.Data(:, 1)) == subject, 1);
+            tc.assertNotEmpty(r, "the grid lists " + subject);
+            list.Data{r, 5} = char(text);
+            feval(list.CellEditCallback, list, []);
+        end
+
+        function s = storedWeights(tc, ids)
+            %STOREDWEIGHTS "subject|weight" of the husbandry events of IDS, as stored ("" for none).
+            lits = strings(1, numel(ids));
+            for i = 1:numel(ids)
+                lits(i) = LabScratchDb.quote(ids(i));
+            end
+            s = string(tc.Fx.scalar("SELECT coalesce(string_agg(e.subject_id || '|' || h.weight_g::text, " + ...
+                "';' ORDER BY e.subject_id COLLATE ""C"", h.weight_g), '') AS v FROM lab.event e " + ...
+                "JOIN lab.husbandry_event h USING (event_id) WHERE e.subject_id IN (" + ...
+                strjoin(lits, ", ") + ")"));
+            if s == ""
+                s = strings(0, 1);
+            end
+        end
+
         function w = guiWorld(tc)
             %GUIWORLD Tagged rows for the filter tests.
             db = tc.Fx.Db;
@@ -4030,6 +4196,32 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
             evt = struct("Key", char(k), "Modifier", {mods}, "Character", ch);
             feval(fig.KeyPressFcn, fig, evt);
+        end
+
+        function answerHusbandry()
+            %ANSWERHUSBANDRY Confirmation hook: Save the sheet, keep editing when it is stored already.
+            log = getappdata(groot, "TagGuiTests_confirms");
+            answer = "Save";
+            if log(end).Title == "Already recorded"
+                answer = "Keep editing";
+            end
+            setappdata(groot, "TagGuiTests_confirmAnswer", answer);
+        end
+
+        function band = bandOf(list, r, look)
+            %BANDOF "low", "critical" or "none": how the weight cell of row R is coloured.
+            band = "none";
+            styles = list.StyleConfigurations;
+            for i = 1:height(styles)
+                if string(styles.Target(i)) ~= "cell" || ~ismember([r 5], styles.TargetIndex{i}, "rows")
+                    continue
+                end
+                if isequal(styles.Style(i).BackgroundColor, look.LowBg)
+                    band = "low";
+                elseif isequal(styles.Style(i).BackgroundColor, look.CriticalBg)
+                    band = "critical";
+                end
+            end
         end
 
         function c = codes(T)
