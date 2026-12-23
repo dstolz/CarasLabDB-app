@@ -191,7 +191,7 @@ classdef InterfaceTests < matlab.unittest.TestCase
                 "tags", strings(1, 0), "variables", strings(1, 0), "locate", strings(1, 0), ...
                 "copies", strings(1, 0), "disposition", strings(1, 0), ...
                 "retract", "assignment", ...
-                "colony", setdiff(entities, "usage"), "subject", entities);
+                "colony", setdiff(entities, ["usage", "protocol"]), "subject", entities);
             for action = reshape(string(fieldnames(closedOn)), 1, [])
                 for entity = entities
                     what = action + " on '" + entity + "'";
@@ -200,7 +200,14 @@ classdef InterfaceTests < matlab.unittest.TestCase
                     tc.verifyEqual({on1, tip1, label1, closed}, {on, tip, label, ""}, what);
                     [on1, tip1, label1, closed] = CarasLabDBApp.rowAction(action, entity, "master_log");
                     tc.verifyEqual(label1, label, what);
-                    if ismember(entity, closedOn.(action))
+                    if action == "colony" && entity == "protocol"
+                        % approved numbers are not held: it stays for them
+                        tc.verifyTrue(on1, what);
+                        tc.verifyEqual(closed, "", what);
+                        tc.verifySubstring(tip1, "approved number", what);
+                        tc.verifySubstring(tip1, "master log until cut-over", what);
+                        tc.verifySubstring(tip1, "(Ctrl+Shift+B)", what);
+                    elseif ismember(entity, closedOn.(action))
                         tc.verifyFalse(on1, what);
                         tc.verifyTrue(startsWith(tip1, label + " (Ctrl+"), what + ": its shortcut");
                         tc.verifyTrue(endsWith(tip1, closed), what + ": the reason");

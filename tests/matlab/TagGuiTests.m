@@ -2080,6 +2080,48 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
         end
 
+        function aProtocolGetsItsFirstApprovedNumberFromTheProtocolsTab(tc)
+            % A protocol with no number and no animal has no row on Protocol
+            % use: Add colony record… on its row of the Protocols tab asks
+            % for a new protocol or a number, and the number's form saves the
+            % first one, which Protocol use then lists.
+            w = tc.Fx.makeWorld("gui-first", 0);
+            db = tc.Fx.Db;
+            code = "R-FIRST-" + w.Key;
+            db.addProtocol(Code=code);
+            tc.addTeardown(@() TagGuiTests.closeWindows("Approved numbers"));
+            tc.chooseTab("usage");
+            m = tc.mainParts();
+            tc.press(m.Clear);
+            tc.verifyFalse(ismember(code, TagGuiTests.codes(m.Tables.usage.Data)), ...
+                "not on Protocol use yet");
+
+            tc.selectRow("protocols", code);
+            setappdata(groot, "TagGuiTests_confirmAnswer", "Approved number");
+            obs = tc.withWindow("Approved numbers", ...
+                @() TagGuiTests.key(tc.App.Fig, "b", {'control', 'shift'}, char(2)), ...
+                @(f, obs) local_set(f, obs));
+            tc.verifySubstring(TagGuiTests.lastConfirm(), "protocol " + code);
+            tc.verifyTrue(obs("opened"));
+            tc.verifyEmpty(TagGuiTests.alerts());
+            tc.verifyEqual(string(tc.Fx.scalar("SELECT species_code || '=' || approved_n AS v " + ...
+                "FROM lab.protocol_species_limit WHERE protocol_code = " + LabScratchDb.quote(code))), ...
+                "meriones_unguiculatus=6");
+            tc.chooseTab("usage");
+            tc.verifyTrue(ismember(code, TagGuiTests.codes(m.Tables.usage.Data)), ...
+                "and Protocol use lists it");
+
+            function local_set(f, obs)
+                obs("opened") = true;
+                dd = TagGuiTests.formField(f, "Species");
+                items = string(dd.Items);
+                tc.chooseIn(dd, items(contains(items, "(meriones_unguiculatus)")));
+                tc.typeIn(TagGuiTests.formField(f, "Approved number"), "6");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
+            end
+        end
+
         function litterFormRegistersPups(tc)
             % The litter form registers pups: with a new litter in one step
             % (refused pups leave no litter, and the form keeps what was
@@ -2221,10 +2263,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             for key = ["litters", "pairs", "protocols"]
                 tc.chooseTab(key);
                 for txt = ["Add Subject", "Add colony record…", "Edit / Supersede"]
-                    tc.verifyFalse(on(txt), txt + " on " + key);
+                    % on Protocols the button stays, for approved numbers
+                    stays = key == "protocols" && txt == "Add colony record…";
+                    tc.verifyEqual(on(txt), stays, txt + " on " + key);
                     tc.verifySubstring(string(btn(txt).Tooltip), "master log until cut-over", txt);
                 end
-                tc.verifySubstring(string(btn("Add colony record…").Tooltip), "Protocol use tab");
+                if key ~= "protocols"
+                    tc.verifySubstring(string(btn("Add colony record…").Tooltip), "Protocol use tab");
+                end
             end
             tc.chooseTab("assignments");
             tc.verifyFalse(on("Withdraw…"));
@@ -3984,6 +4030,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
             evt = struct("Key", char(k), "Modifier", {mods}, "Character", ch);
             feval(fig.KeyPressFcn, fig, evt);
+        end
+
+        function c = codes(T)
+            %CODES The protocol codes a Protocol use table lists (none for an empty one).
+            c = strings(0, 1);
+            if height(T) > 0
+                c = reshape(string(T.protocol_code), [], 1);
+            end
         end
 
         function a = alerts()

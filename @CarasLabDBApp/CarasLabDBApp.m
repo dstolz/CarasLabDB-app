@@ -864,7 +864,9 @@ classdef CarasLabDBApp < handle
 
         function onColonyAdd(obj, ~, ~)
             %ONCOLONYADD Add a colony record of the tab shown (Ctrl+Shift+B).
-            %   Protocols: a protocol. Protocol use: an approved number of
+            %   Protocols: a protocol, or, with a row selected, asked which:
+            %   a protocol or an approved number of that one (only the number
+            %   until cut-over). Protocol use: an approved number of
             %   the selected row's protocol. Assignments: put a subject on a
             %   protocol. Subjects: put the selected subject on one. Breeder
             %   pairs / Litters: a pair / a litter. Elsewhere it asks which.
@@ -876,7 +878,7 @@ classdef CarasLabDBApp < handle
             entity = "";
             if ~isempty(d), entity = d.Entity; end
             switch entity
-                case "protocol", obj.showColonyEditor("protocol", "add", "");
+                case "protocol", obj.pAddOnProtocols(d);
                 case "pair",     obj.showColonyEditor("pair", "add", "");
                 case "litter",   obj.showColonyEditor("litter", "add", "");
                 case "assignment", obj.showColonyEditor("assign", "add", "");
@@ -906,6 +908,40 @@ classdef CarasLabDBApp < handle
                         case 'Breeder pair', obj.showColonyEditor("pair", "add", "");
                         case 'Litter',       obj.showColonyEditor("litter", "add", "");
                     end
+            end
+        end
+
+        function pAddOnProtocols(obj, d)
+            %PADDONPROTOCOLS Add colony record… on the Protocols tab D.
+            %   With no protocol selected: a new protocol. With one: asked,
+            %   a new protocol or an approved number of the selected one (the
+            %   form of the Protocol use tab). While protocols are entered in
+            %   the master log only the number is offered.
+            [id, problem] = obj.pSelectedId(d);
+            if ismissing(id) && strlength(problem) > 0
+                uialert(obj.Fig, problem, "Add colony record");
+                return
+            end
+            [offered, why] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "add", "protocol");
+            if ismissing(id)
+                if offered
+                    obj.showColonyEditor("protocol", "add", "");
+                else
+                    uialert(obj.Fig, why, "Add colony record");
+                end
+                return
+            end
+            if ~offered
+                obj.showColonyEditor("limit", "edit", id);
+                return
+            end
+            choice = uiconfirm(obj.Fig, "Add an approved number to protocol " + id + ...
+                ", or a new protocol?", "Add colony record", "Options", ...
+                {'Approved number', 'New protocol', 'Cancel'}, ...
+                "DefaultOption", 1, "CancelOption", 3);
+            switch choice
+                case 'Approved number', obj.showColonyEditor("limit", "edit", id);
+                case 'New protocol',    obj.showColonyEditor("protocol", "add", "");
             end
         end
 

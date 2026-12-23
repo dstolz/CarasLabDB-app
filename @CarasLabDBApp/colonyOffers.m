@@ -64,6 +64,7 @@ function [offered, why] = colonyOffers(enteredIn, action, what)
         why = "Births and endpoints are" + there + "; they are copied in from it.";
     else
         why = "Colony records are" + there + "; they are copied in from it. The approved " + ...
-            "numbers are still set here: Protocol use tab, Edit / Supersede (Ctrl+D).";
+            "numbers are still set here: Protocol use tab, Edit / Supersede (Ctrl+D), or " + ...
+            "select a protocol on the Protocols tab and press Add colony record… (Ctrl+Shift+B).";
     end
 end

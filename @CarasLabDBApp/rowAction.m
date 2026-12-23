@@ -117,7 +117,7 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
             label = "Add colony record…";
             keys = " (Ctrl+Shift+B)";
             switch entity
-                case "protocol",   tip = "Add a protocol" + keys;
+                case "protocol",   tip = "Add a protocol, or set an approved number of the selected one" + keys;
                 case "pair",       tip = "Add a breeder pair" + keys;
                 case "litter",     tip = "Add a litter, and its pups" + keys;
                 case "assignment", tip = "Put a subject on a protocol" + keys;
@@ -134,6 +134,12 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
                     kind = "assignment";    % what it adds on Subjects, and asks for first elsewhere
                 end
                 [~, closed] = CarasLabDBApp.colonyOffers(enteredIn, "add", kind);
+            end
+            if entity == "protocol" && strlength(closed) > 0
+                % Approved numbers are not held: the button stays for them.
+                closed = "";
+                tip = "Set an approved number of the selected protocol" + keys + ...
+                    ". New protocols are entered in the master log until cut-over.";
             end
 
         case "subject"
