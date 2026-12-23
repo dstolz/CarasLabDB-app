@@ -19,7 +19,7 @@ changed, when, and by whom.
    (Ctrl+D).
 2. The form shows what is recorded. Its first line names the event. Change what
    is wrong.
-3. Press **OK** (Ctrl+S), check the list of changes, press **Save**.
+3. Press **Save** (Ctrl+S), check the list of changes, press **Save** again.
 
 A corrected version now takes the place of the original. What you did not change
 is carried over as it was. The original leaves the list while **Active only** is
@@ -33,7 +33,7 @@ A birth or an endpoint is neither corrected nor retracted here
 
 ## Retract
 
-1. Select the row on the **Events** or **Artifacts** tab and press **Retract…**
+1. Select the row on the **Events** or **Files** tab and press **Retract…**
    (Ctrl+Delete).
 2. Check that the first line names the right row.
 3. Give the reason. It is required.

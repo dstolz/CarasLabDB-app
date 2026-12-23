@@ -24,10 +24,10 @@ press Tab to leave the box.
 | `Ctrl+D` | Edit the selected project, subject, session, protocol, approved number, pair or litter; supersede the event |
 | `Ctrl+T` | Tags of the selected row |
 | `Ctrl+L` | Variables (named values) of the selected row |
-| `Ctrl+Delete` | Retract the selected event or artifact; withdraw the selected protocol assignment (with the reason) |
-| `Ctrl+Shift+F` | File of the selected artifact: replaced, moved, deleted |
-| `Ctrl+O` | Locate the selected artifact's file; find it if missing |
-| `Ctrl+Shift+C` | Copies of the selected artifact's file; mark it a copy |
+| `Ctrl+Delete` | Retract the selected event or file; withdraw the selected protocol assignment (with the reason) |
+| `Ctrl+Shift+F` | The selected file: replaced, moved, deleted |
+| `Ctrl+O` | Locate the selected file; find it if it is missing |
+| `Ctrl+Shift+C` | Copies of the selected file; mark it a copy |
 | `Ctrl+Shift+E` | Add event |
 | `Ctrl+Shift+S` | Add subject |
 | `Ctrl+Shift+N` | Add session |
@@ -57,8 +57,8 @@ press Tab to leave the box.
 
 | Keys | What they do |
 |---|---|
-| `Ctrl+S` | Save (same as OK) |
-| `Enter` | OK (unless the form has a multi-line field) |
+| `Ctrl+S` | Save (OK, where a form only chooses) |
+| `Enter` | The same (unless the form has a multi-line field) |
 | `Esc` | Cancel |
 
 ## Project

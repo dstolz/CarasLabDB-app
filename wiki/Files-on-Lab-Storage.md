@@ -6,7 +6,7 @@ fingerprint, never by its name alone. More about the files themselves:
 [Files on the NAS](https://github.com/dstolz/CarasLabDB/wiki/Files-on-the-NAS).
 
 **Locate file…**, **Copy of…** and **File disposition…** work on the row selected on
-the **Artifacts** tab.
+the **Files** tab.
 
 A *storage location* is a place such as a network drive. The app takes where it is
 on your computer from the settings of the lab's programs. If that is empty or

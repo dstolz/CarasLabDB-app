@@ -1098,7 +1098,7 @@ function r = local_file(path, rel, folder, bytes, A, hits)
         % no size on disk: said above
     elseif numel(hits) > 1
         r.Problem = "several CarasLabDB records (" + strjoin(ids, ", ") + ") describe this " + ...
-            "file; settle them first (Locate file… / File disposition… on the Artifacts tab)";
+            "file; settle them first (Locate file… / File disposition… on the Files tab)";
     elseif ~ismember(r.Algo, ["sha256", "md5"])
         r.Problem = "its recorded checksum (" + r.Algo + ") cannot be computed here, so a copy " + ...
             "could not be verified";
@@ -1168,7 +1168,7 @@ function why = local_destinationProblem(db, r, dst, rel, destRid, srcRid, takenK
         if height(present) > 0
             state = "recorded as being there, although nothing is on disk";
         end
-        why = "CarasLabDB has a record of a file at the destination (artifact " + ...
+        why = "CarasLabDB has a record of a file at the destination (file record " + ...
             local_text(T.artifact_id(1)) + ", " + state + "); settle that record first, " + ...
             "or choose another destination";
     end
@@ -1224,7 +1224,7 @@ function res = local_notRecordedAfterAll(db, r, srcRid, info)
         PresentOnly=true);
     if height(T) > 0
         error("CarasLabDBApp:recordedAfterAll", ...
-            "CarasLabDB records a file at %s (artifact %s); Find again and move it " + ...
+            "CarasLabDB records a file at %s (file record %s); Find again and move it " + ...
             "as a recorded file.", r.Rel, local_text(T.artifact_id(1)));
     end
     T = db.getArtifacts(StorageRootId=srcRid, Checksum=info.Hash, ActiveOnly=true, ...
@@ -1234,7 +1234,7 @@ function res = local_notRecordedAfterAll(db, r, srcRid, info)
         hit = find(strcmpi(rels, r.Rel), 1);
         if ~isempty(hit)
             error("CarasLabDBApp:recordedAfterAll", ...
-                "CarasLabDB records this file at %s (artifact %s); Find again and move it " + ...
+                "CarasLabDB records this file at %s (file record %s); Find again and move it " + ...
                 "as a recorded file.", rels(hit), local_text(T.artifact_id(hit)));
         end
     end
@@ -1310,11 +1310,11 @@ function s = local_doneText(r, mode, out)
     end
     if r.Registered && mode == "copy"
         rec = out.Recorded;
-        s = s + "; recorded as artifact " + rec.Id + ", a copy of " + r.Ids(1) + ...
+        s = s + "; recorded as file record " + rec.Id + ", a copy of " + r.Ids(1) + ...
             " (" + rec.Carried + ")";
     elseif r.Registered
         rec = out.Recorded;
-        s = s + "; recorded as artifact " + rec.Id + " (" + rec.Carried + ")";
+        s = s + "; recorded as file record " + rec.Id + " (" + rec.Carried + ")";
     else
         s = s + "; not in CarasLabDB, so nothing recorded";
     end

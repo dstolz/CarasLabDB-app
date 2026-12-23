@@ -2,7 +2,7 @@
 
 A tag is a short label on a row, such as `stage:raw` or `auditory_cortex`. A
 variable is a named value, such as *probe depth* = 1200 um. Projects, subjects,
-sessions, events and artifacts can have both. The rows of the colony's tabs have
+sessions, events and files can have both. The rows of the colony's tabs have
 neither.
 
 The rules of tags and variables are the database's:

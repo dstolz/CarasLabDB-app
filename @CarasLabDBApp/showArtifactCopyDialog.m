@@ -46,7 +46,7 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
     A = db.getArtifacts(ArtifactId=artifactId, ActiveOnly=true);
     if height(A) == 0
         error("CarasLabDBApp:notCurrent", ...
-            "Artifact %s is not a current record (corrected or withdrawn): select its current row.", ...
+            "File record %s is not a current record (corrected or withdrawn): select its current row.", ...
             artifactId);
     end
 
@@ -199,13 +199,13 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
         end
         n = numel(others);
         T = table(strings(n, 1), strings(n, 1), strings(n, 1), strings(n, 1), strings(n, 1), ...
-            'VariableNames', {'Place', 'File', 'Registered', 'Copy record', 'Artifact'});
+            'VariableNames', {'Place', 'File', 'Registered', 'Copy record', 'File record'});
         for k = 1:n
             T.Place(k) = others(k).Place;
             T.File(k) = others(k).State;
             T.Registered(k) = others(k).Created;
             T.("Copy record")(k) = others(k).Copy;
-            T.Artifact(k) = others(k).Id;
+            T.("File record")(k) = others(k).Id;
         end
         tbl.Data = T;
         tbl.Selection = [];
@@ -250,8 +250,8 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
             newline + newline + noteLine + ...
             "Both files and both records stay exactly as they are: only a record that the " + ...
             "first is a copy of the second is added. It is permanent." + newline + newline + ...
-            "Technical details: lab.artifact_copy, artifact " + copyId + " copied from " + ...
-            "artifact " + sourceId + ".";
+            "Technical details: lab.artifact_copy, file record " + copyId + " copied from " + ...
+            "file record " + sourceId + ".";
         answer = uiconfirm(f, question, "Mark as copy", "Options", {'Mark as copy', 'Cancel'}, ...
             "DefaultOption", 2, "CancelOption", 2);
         if string(answer) ~= "Mark as copy"
@@ -278,7 +278,7 @@ end
 % =============================================================================
 function s = local_placeOf(db, id, rootIds, rootNames)
     %LOCAL_PLACEOF The place of artifact ID as "root:path" (its id when it cannot be read).
-    s = "artifact " + id;
+    s = "file record " + id;
     try
         A = db.getArtifacts(ArtifactId=id, ActiveOnly=false);
         if height(A) > 0

@@ -271,7 +271,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             obs = tc.withEditor(@() TagGuiTests.key(tc.App.Fig, "t", {'control'}, char(20)), ...
                 @(ed, obs) local_inspect(tc, ed, obs));
 
-            tc.verifySubstring(obs("name"), "artifact " + aid);
+            tc.verifySubstring(obs("name"), "file record " + aid);
             want = CarasLabDB.displayTag(tc.currentTags("artifact", aid));
             tc.verifyEqual(sort(obs("listed")), sort(want), "lists the current tags");
             NS = db.getTagNamespaces(AppliesTo="artifact");
@@ -720,16 +720,16 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.chooseTab("subjects");
             tc.verifyTrue(on("Edit / Supersede") && on("Tags…") && on("Variables…"));
             tc.verifyFalse(on("Retract…"));
-            tc.verifySubstring(string(btn("Retract…").Tooltip), "Only events and artifacts are retracted");
+            tc.verifySubstring(string(btn("Retract…").Tooltip), "Only events and files are retracted");
             for txt = fileActions
                 tc.verifyFalse(on(txt), txt + " on Subjects");
-                tc.verifySubstring(string(btn(txt).Tooltip), "Artifacts tab");
+                tc.verifySubstring(string(btn(txt).Tooltip), "Files tab");
             end
             tc.chooseTab("artifacts");
             tc.verifyFalse(on("Edit / Supersede"), "an artifact is not edited");
             tc.verifyTrue(on("Tags…") && on("Retract…"));
             for txt = fileActions
-                tc.verifyTrue(on(txt), txt + " on Artifacts");
+                tc.verifyTrue(on(txt), txt + " on Files");
             end
             tc.chooseTab("assignments");
             tc.verifyTrue(on("Withdraw…"), "an assignment is withdrawn");
@@ -759,7 +759,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.key(m.Fig, "f", {'control', 'shift'}, char(6));
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
-            tc.verifySubstring(a.Message, "Artifacts tab");
+            tc.verifySubstring(a.Message, "Files tab");
             tc.dismissAlertDialog(m.Fig);
         end
 
@@ -783,7 +783,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 @(f, obs) local_steps(f, obs, "deleted", "14:05"));
             tc.verifyEqual(obs("choices"), ["deleted"; "moved"; "replaced"], "a present file");
             tc.verifyTrue(getappdata(groot, "TagGuiTests_saved"), "Save wrote a disposition");
-            tc.verifyEqual(string(m.Status.Text), "Recorded the file of artifact " + aid + ...
+            tc.verifyEqual(string(m.Status.Text), "Recorded the file of file record " + aid + ...
                 " as deleted (its row stays active)");
             L = db.getArtifactDispositions(ArtifactId=aid);
             tc.assertEqual(height(L), 1);
@@ -804,7 +804,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             rmappdata(groot, "TagGuiTests_saved");
             tc.verifyEqual(obs("choices"), "restored", "a file recorded as deleted");
             tc.verifyTrue(saved, "Save wrote a disposition");
-            tc.verifyTrue(shown(), "the Artifacts tab was read again");
+            tc.verifyTrue(shown(), "the Files tab was read again");
             tc.verifyEqual(LabScratchDb.column(db.getArtifactDispositions(ArtifactId=aid), "disposition"), ...
                 ["restored"; "deleted"], "newest first");
 
@@ -867,7 +867,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 obs("result") = string(dlgTable.Data.Result(1));
                 tc.tick(findall(f, "Tag", "details"));
                 D = dlgTable.Data;
-                obs("listed") = reshape(string(D.Artifact), [], 1);
+                obs("listed") = reshape(string(D.("File record")), [], 1);
                 obs("meaning") = string(D.("What this means")(1));
                 TagGuiTests.key(f, "escape", {});
             end
@@ -939,7 +939,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.verifySubstring(q(1), "Match: verified");
             tc.verifySubstring(q(1), "The actual experimental file will not be moved, renamed, " + ...
                 "modified, or deleted.");
-            tc.verifySubstring(q(1), "a new artifact row for it there", "the technical details are there too");
+            tc.verifySubstring(q(1), "a new file record for it there", "the technical details are there too");
             tc.verifySubstring(q(2), "is back at its original location");
             s = obs("summaries");
             tc.assertNumElements(s, 2, "each write is summed up");
@@ -1562,7 +1562,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
             tc.verifyEqual(a.Title, "Locate file");
-            tc.verifySubstring(a.Message, "Artifacts tab");
+            tc.verifySubstring(a.Message, "Files tab");
             tc.dismissAlertDialog(m.Fig);
 
             obs = tc.withWindow("File location", @() tc.App.showFileAccessDialog(aid), ...
@@ -1686,7 +1686,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.verifySubstring(obs("summary"), "2 of 2 file(s) copied");
             tc.verifySubstring(obs("summary"), "2 recorded in CarasLabDB.");
             after = obs("after");
-            tc.verifyTrue(all(startsWith(after, "Copied and verified; recorded as artifact ")), ...
+            tc.verifyTrue(all(startsWith(after, "Copied and verified; recorded as file record ")), ...
                 strjoin(after, " | "));
             tc.verifySubstring(after(1), "(2 tag(s) and 1 variable value(s) carried)");
             goesTo = obs("goesTo");
@@ -1877,7 +1877,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
 
             function local_steps(f, obs)
                 list = findall(f, "Tag", "others");
-                obs("listed") = string(list.Data.Artifact);
+                obs("listed") = string(list.Data.("File record"));
                 about = findall(f, "Tag", "about");
                 obs("before") = string(about.Text);
                 tc.chooseIn(list, [1 1]);
@@ -1926,7 +1926,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
             tc.verifyEqual(a.Title, "Retract");
-            tc.verifySubstring(a.Message, "Only events and artifacts can be retracted");
+            tc.verifySubstring(a.Message, "Only events and files can be retracted");
             tc.dismissAlertDialog(m.Fig);
         end
 
@@ -2532,7 +2532,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             dds = findall(val.Parent, "Type", "uidropdown");
             isMode = arrayfun(@(d) any(strcmp(d.Items, 'Exact')), dds);
             tc.assertEqual(nnz(isMode), 1);
-            tc.choose(dds(~isMode), "occurred_at");
+            tc.choose(dds(~isMode), "Occurred");       % the column's heading
             tc.choose(dds(isMode), "Exact");
             tc.type(val, day);
 

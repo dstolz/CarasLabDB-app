@@ -119,7 +119,7 @@ classdef CarasLabDBApp < handle
     end
 
     methods (Static, Access = private)
-        out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic)
+        out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic, button)
     end
 
     methods (Static)
@@ -729,7 +729,7 @@ classdef CarasLabDBApp < handle
                         "record…, Ctrl+Shift+B); to withdraw one entered in error, use " + ...
                         "Withdraw (Ctrl+Delete).", "Edit");
                 otherwise
-                    uialert(obj.Fig, "Artifacts cannot be edited here. To withdraw one " + ...
+                    uialert(obj.Fig, "A file record cannot be edited here. To withdraw one " + ...
                         "that should not have been registered, use Retract (Ctrl+Delete).", "Edit");
             end
         end
@@ -776,8 +776,8 @@ classdef CarasLabDBApp < handle
                 return
             end
             if isempty(d) || ~ismember(d.Entity, ["event", "artifact"])
-                uialert(obj.Fig, "Only events and artifacts can be retracted: select a " + ...
-                    "row on the Events or Artifacts tab. Projects, subjects and " + ...
+                uialert(obj.Fig, "Only events and files can be retracted: select a " + ...
+                    "row on the Events or Files tab. Projects, subjects and " + ...
                     "sessions are edited in place.", "Retract");
                 return
             end
@@ -794,8 +794,8 @@ classdef CarasLabDBApp < handle
             %   active, and the file leaves lab.artifact_present.
             d = obj.pCurrentTabDef();
             if isempty(d) || d.Entity ~= "artifact"
-                uialert(obj.Fig, "Select a file on the Artifacts tab: what became of a " + ...
-                    "file is recorded for an artifact.", "File disposition");
+                uialert(obj.Fig, "Select a file on the Files tab: what became of a " + ...
+                    "file is recorded for that file.", "File disposition");
                 return
             end
             [~, id] = obj.pRequireSelection("File disposition", "Select a row first.");
@@ -809,7 +809,7 @@ classdef CarasLabDBApp < handle
             %ONLOCATEFILE Is the selected artifact's file where it is recorded? Find it if not (Ctrl+O).
             d = obj.pCurrentTabDef();
             if isempty(d) || d.Entity ~= "artifact"
-                uialert(obj.Fig, "Select a file on the Artifacts tab to see whether it is " + ...
+                uialert(obj.Fig, "Select a file on the Files tab to see whether it is " + ...
                     "where CarasLabDB expects it.", "Locate file");
                 return
             end
@@ -838,7 +838,7 @@ classdef CarasLabDBApp < handle
             %ONARTIFACTCOPIES Which file the selected artifact's file is a copy of; mark one (Ctrl+Shift+C).
             d = obj.pCurrentTabDef();
             if isempty(d) || d.Entity ~= "artifact"
-                uialert(obj.Fig, "Select a file on the Artifacts tab to see or record what it " + ...
+                uialert(obj.Fig, "Select a file on the Files tab to see or record what it " + ...
                     "is a copy of.", "Copies of a file");
                 return
             end
@@ -915,7 +915,7 @@ classdef CarasLabDBApp < handle
             if ~tf
                 uialert(obj.Fig, "The rows of the " + d.Title + " tab carry no tags or " + ...
                     "variables. They are kept on projects, subjects, sessions, events and " + ...
-                    "artifacts.", alertTitle);
+                    "files.", alertTitle);
             end
         end
 

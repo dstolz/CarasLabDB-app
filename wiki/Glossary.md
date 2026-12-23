@@ -9,11 +9,12 @@ other programs in the
 |---|---|
 | Active | A row that counts now: neither replaced by a correction nor retracted |
 | Approved number | How many animals of a species a protocol allows |
-| Artifact | A file registered in the database: storage root, relative path, checksum, size |
+| Artifact | The database's word for a registered file; the app says *file*, and *file record* where it quotes an `artifact_id` |
 | Assignment | A record that an animal is on a protocol |
 | Baseline weight | The weight an animal's later weights are compared with; a variable of the animal |
 | Checksum | A fingerprint of a file's contents; the same contents give the same one |
 | Disposition | What became of a file: deleted, moved, replaced or restored |
+| File | A file registered in the database (a *file record*): storage root, relative path, checksum, size |
 | Event | Something that happened: a birth, a surgery, a recording, a behavior session, a husbandry measure, an analysis |
 | Held | A file the search for new files was not sure about; it waits for a person |
 | Person | A member of the lab in the database; what you record names you |

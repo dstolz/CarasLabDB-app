@@ -52,7 +52,7 @@ with **Edit / Supersede**, for a recorded one.
 2. Check the ids. The database gives the next ones in sequence, for example
    `SUBJ-ID-0123` and `SUBJ-ID-0124`, and they cannot be typed.
 3. Fill in sex and birth weight if you know them, and choose the project.
-4. Press **OK**.
+4. Press **Save**.
 
 Each pup becomes an animal with its birth event. The date of birth and the
 parents come from the litter and its pair. The litter's own pup count is not

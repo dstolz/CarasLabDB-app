@@ -1,9 +1,10 @@
-function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic)
+function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic, button)
 %PFORMDIALOG Generic modal form; returns entered values keyed by spec.Key.
 %
 %   out = CarasLabDBApp.pFormDialog(titleText, specs) builds a scrollable modal
-%   form from a struct-array of field specs and blocks until the user clicks OK
-%   (Ctrl+S) or Cancel (Esc). Used by the event/subject/session editors.
+%   form from a struct-array of field specs and blocks until the user clicks
+%   Save (Ctrl+S) or Cancel (Esc). Used by the event/subject/session editors.
+%   Below, "OK" is the form's main button, whatever it reads.
 %
 %   out = CarasLabDBApp.pFormDialog(titleText, specs, headerText) also shows
 %   HEADERTEXT in bold above the fields; the editors use it to name the row
@@ -34,6 +35,10 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
 %   out = CarasLabDBApp.pFormDialog(titleText, specs, headerText, acceptFcn,
 %   extraFcn, extraHeight, topic) names the help page of the form (F1, Help),
 %   a topic of wiki/help-topics.json; the default is the page on forms.
+%
+%   out = CarasLabDBApp.pFormDialog(..., topic, button) is what the main
+%   button reads: "Save" (the default), for a form whose answer is written,
+%   or "OK" for one that only chooses something (the event's type).
 %
 %   Each spec element:
 %       Key      - identifier used as the output struct field
@@ -73,6 +78,7 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
         extraFcn = []                   % function handle: readFcn = f(panel)
         extraHeight (1,1) double = 0    % of the section it builds, in pixels
         topic (1,1) string = "app.forms"    % its help page (CarasLabDBApp.openHelp)
+        button (1,1) string {mustBeMember(button, ["Save", "OK"])} = "Save"
     end
 
     out = struct("OK", false, "Values", struct());
@@ -161,11 +167,16 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
         "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp(topic, f)), "help");
     uibutton(brow, "Text", "Cancel", "Tooltip", "Cancel (Esc)", ...
         "ButtonPushedFcn", @(~,~) onCancel());
-    okTip = "Save (Ctrl+S";
+    okTip = button + " (Ctrl+S";
     if ~hasTextarea, okTip = okTip + ", Enter"; end
     okTip = okTip + ")";
-    CarasLabDBApp.withIcon(uibutton(brow, "Text", "OK", "FontWeight", "bold", "Tooltip", char(okTip), ...
-        "ButtonPushedFcn", @(~,~) onOk()), "accept");
+    if button == "Save"
+        CarasLabDBApp.withIcon(uibutton(brow, "Text", "Save", "FontWeight", "bold", "Tooltip", char(okTip), ...
+            "ButtonPushedFcn", @(~,~) onOk()), "save");
+    else
+        CarasLabDBApp.withIcon(uibutton(brow, "Text", "OK", "FontWeight", "bold", "Tooltip", char(okTip), ...
+            "ButtonPushedFcn", @(~,~) onOk()), "accept");
+    end
 
     uiwait(f);
     if isvalid(f), delete(f); end

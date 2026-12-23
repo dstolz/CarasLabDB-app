@@ -246,7 +246,7 @@ function info = local_resolve(db, id, rootIds, rootNames)
         "LastCheck", "");
     A = db.getArtifacts(ArtifactId=id, ActiveOnly=false);
     if height(A) == 0
-        error("CarasLabDBApp:notFound", "No artifact %s.", id);
+        error("CarasLabDBApp:notFound", "No file record %s.", id);
     end
     info = local_fill(info, A, db, rootIds, rootNames);
     info.OriginalPlace = local_place(info.RootId, info.Rel, rootIds, rootNames);
@@ -379,8 +379,8 @@ end
 function lines = local_details(info, acc, mount)
     %LOCAL_DETAILS The technical details, one fact per line.
     lines = [ ...
-        "Artifact (selected): " + info.Id
-        "Artifact (current location): " + info.CurrentId
+        "File record (selected): " + info.Id
+        "File record (current location): " + info.CurrentId
         "Storage root: " + info.RootName + " (" + string(info.RootId) + ")"
         "Relative path: " + info.Rel
         "Checksum: " + info.Algo + " " + info.Checksum

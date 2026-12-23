@@ -2,8 +2,9 @@
 
 ## How the forms work
 
-- Nothing is written while you type. **OK** (Ctrl+S) saves; **Cancel** (Esc)
-  writes nothing.
+- Nothing is written while you type. **Save** (Ctrl+S) saves; **Cancel** (Esc)
+  writes nothing. A form that only asks you to choose something, such as the
+  type of a new event, has **OK** instead.
 - A change first shows a list, *old value → new value*. **Save** writes it;
   **Go back** returns to the form with everything you typed.
 - A field you empty is cleared. A field you do not touch is not written again.
