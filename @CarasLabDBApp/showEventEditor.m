@@ -23,7 +23,12 @@ function showEventEditor(obj, mode, eventType, eventId)
 %   successor is the current version); the editor says so instead of opening.
 %   A retracted event can be: the correction is an ordinary current event,
 %   which is how a retraction is undone. For a retracted event an untouched
-%   form offers to restore it unchanged.
+%   form offers to restore it unchanged. A form entry ("observation") is the
+%   exception: one that was withdrawn stays withdrawn, and the editor says so.
+%
+%   While colony records are entered in the lab's master log, births and
+%   endpoints are neither added nor corrected here
+%   (CarasLabDBApp.colonyOffers).
 %
 %   The entries are checked, confirmed and written while the form is still
 %   open (pFormDialog's accept hook), so a value refused here or by the
@@ -63,14 +68,28 @@ function showEventEditor(obj, mode, eventType, eventId)
     if mode == "add"
         % Step 1: choose the event type.
         if strlength(eventType) == 0
+            offered = true(size(types));
+            for k = 1:numel(types)
+                offered(k) = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "add", types(k));
+            end
+            pickHeader = "";
+            if ~all(offered)
+                pickHeader = "Not listed, entered in the master log until cut-over: " + ...
+                    strjoin(types(~offered), ", ");
+            end
             pick = CarasLabDBApp.pFormDialog("New event — choose type", ...
                 struct("Key","Type", "Label","Event type", "Type","enum", ...
-                       "Choices", {types}, "Value", ""), ...
-                "", [], [], 0, "app.event.add");
+                       "Choices", {types(offered)}, "Value", ""), ...
+                pickHeader, [], [], 0, "app.event.add");
             if ~pick.OK || strlength(pick.Values.Type) == 0
                 return
             end
             eventType = pick.Values.Type;
+        end
+        [isOffered, why] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "add", eventType);
+        if ~isOffered
+            uialert(obj.Fig, why, "Add event");
+            return
         end
         fields = local_fields(eventType, table());          % blank defaults
         % Default OccurredAt to now.
@@ -129,6 +148,17 @@ function showEventEditor(obj, mode, eventType, eventId)
             return
         end
         eventType = string(D.event_type(1));
+        [isOffered, why] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "edit", eventType);
+        if ~isOffered
+            uialert(obj.Fig, why, "Supersede");
+            return
+        end
+        if retracted && eventType == "observation"
+            uialert(obj.Fig, "This form entry was withdrawn, and a withdrawn entry stays " + ...
+                "withdrawn: it takes no correction. If the session should stand after all, " + ...
+                "enter it as a new entry on the forms page.", "Supersede");
+            return
+        end
         fields = local_fields(eventType, D);                % prefilled
 
         % The form names the row it corrects (id, type, subject, time), so
@@ -179,7 +209,9 @@ function showEventEditor(obj, mode, eventType, eventId)
         try
             savedId = string(feval(char(methodName), obj.Db, accArgs{:}, "EventId", newId));
         catch accErr
-            accepted = settle(formFig, string(accErr.message), "Add event failed", false);
+            if ~obj.pTellRefusal(accErr, formFig)
+                accepted = settle(formFig, string(accErr.message), "Add event failed", false);
+            end
             return
         end
         accepted = true;
@@ -235,7 +267,9 @@ function showEventEditor(obj, mode, eventType, eventId)
         try
             savedId = string(obj.Db.supersedeEvent(eventId, accOpts{:}));
         catch accErr
-            accepted = settle(formFig, string(accErr.message), "Supersede failed", false);
+            if ~obj.pTellRefusal(accErr, formFig)
+                accepted = settle(formFig, string(accErr.message), "Supersede failed", false);
+            end
             return
         end
         accepted = true;

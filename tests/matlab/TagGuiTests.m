@@ -7,7 +7,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
 %   (CarasLabDBApp.wallClockTime), the variables editor, the file-disposition
 %   dialog, the integrity report's file actions with the find-missing-files
 %   dialog, the file-location window (Locate file…, Ctrl+O),
-%   the scan directories dialog (Ctrl+Shift+D) and the project editor.
+%   the scan directories dialog (Ctrl+Shift+D), the project editor and what
+%   the app does while colony records are entered in the lab's master log
+%   (lab.colony_entry, which these tests set as the administrator).
 %
 %   results = runtests("tests/matlab/TagGuiTests.m")
 %
@@ -122,6 +124,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 "TimerFcn", @(~, ~) TagGuiTests.closeEverything());
             start(watchdog);
             tc.addTeardown(@() tc.endWatchdog(watchdog));
+            tc.addTeardown(@() tc.enterColonyIn("database"));   % whatever the test left
             tc.App = CarasLabDBApp(tc.Fx.Db);
             tc.addTeardown(@() tc.closeAll());
         end
@@ -2081,16 +2084,15 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             % The litter form registers pups: with a new litter in one step
             % (refused pups leave no litter, and the form keeps what was
             % typed), and with a recorded one after its changes. Their ids
-            % are the next SUBJ-ID-0123 of the database, also when another
+            % are the ones the database gives next (nextPupIds), also when another
             % subject takes one while the form is open.
             w = tc.Fx.makeWorld("gui-pups", 0);
             db = tc.Fx.Db;
             q = @LabScratchDb.quote;
             pair = "P-" + w.Key;
             litter = "L-" + w.Key;
-            highest = double(tc.Fx.scalar("SELECT coalesce(max(right(subject_id, 4)::int), 0) AS v " + ...
-                "FROM lab.subject WHERE subject_id ~ '^SUBJ-ID-[0-9]{4}$'"));
-            ids = CarasLabDBApp.pupIds(highest, 5);         % the first is taken by another subject
+            ids = db.nextPupIds(5);                         % the first is taken by another subject
+            tc.assertSize(ids, [5 1]);
             db.addBreederPair(PairCode=pair, DamSubjectId=w.SubjectId);
             projectName = string(tc.Fx.scalar("SELECT name AS v FROM lab.project WHERE project_id = " + ...
                 q(w.ProjectId) + "::uuid"));
@@ -2107,7 +2109,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             obs = tc.withWindow("Add litter", ...
                 @() TagGuiTests.key(tc.App.Fig, "b", {'control', 'shift'}, char(2)), ...
                 @(f, obs) local_add(f, obs));
-            tc.verifyEqual(obs("ids"), ids(1:3), "the ids follow the highest in use");
+            tc.verifyEqual(obs("ids"), ids(1:3), "the ids the database gives next");
             tc.verifySubstring(obs("taken"), ids(2) + " to " + ids(4));
             tc.verifyEqual(obs("idsNow"), ids(2:4), "an id taken meanwhile is not given again");
             tc.verifyEqual(obs("kept"), ["F", "2.9"], "sex and weight stay in their row");
@@ -2188,6 +2190,291 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 h = kids(arrayfun(@(k) k.Layout.Row(1) == lab.Layout.Row(1) && ...
                     k.Layout.Column(1) == 2, kids));
             end
+        end
+
+        function colonyEntriesAreNotOfferedUntilCutOver(tc)
+            % lab.colony_entry says "master_log": after Refresh the main
+            % window says so above the tabs, the buttons whose entries the
+            % database would refuse are disabled with the reason, their
+            % shortcuts answer in an alert, births and endpoints are not
+            % among the event types, and the approved numbers can still be
+            % set. Back on "database", Refresh offers everything again.
+            w = tc.Fx.makeWorld("gui-cutover", 0);
+            db = tc.Fx.Db;
+            code = "R-" + w.Key;
+            db.addProtocol(Code=code);
+            db.setProtocolSpeciesLimit(code, "meriones_unguiculatus", 10);
+            m = tc.mainParts();
+            btn = @(txt) findall(m.Fig, "Type", "uibutton", "Text", txt);
+            on = @(txt) logical(btn(txt).Enable);
+            notice = findall(m.Fig, "Tag", "colony:notice");
+            tc.assertNumElements(notice, 1);
+            tc.chooseTab("litters");
+            tc.verifyFalse(logical(notice.Visible), "no notice while they are entered in the database");
+            tc.verifyTrue(on("Add Subject") && on("Add colony record…") && on("Edit / Supersede"));
+
+            tc.enterColonyIn("master_log");
+            TagGuiTests.key(m.Fig, "r", {'control'}, char(18));
+            tc.verifyTrue(logical(notice.Visible));
+            tc.verifySubstring(string(notice.Text), "master log");
+            tc.verifySubstring(string(notice.Text), "Protocol use");
+            for key = ["litters", "pairs", "protocols"]
+                tc.chooseTab(key);
+                for txt = ["Add Subject", "Add colony record…", "Edit / Supersede"]
+                    tc.verifyFalse(on(txt), txt + " on " + key);
+                    tc.verifySubstring(string(btn(txt).Tooltip), "master log until cut-over", txt);
+                end
+                tc.verifySubstring(string(btn("Add colony record…").Tooltip), "Protocol use tab");
+            end
+            tc.chooseTab("assignments");
+            tc.verifyFalse(on("Withdraw…"));
+            tc.verifySubstring(string(btn("Withdraw…").Tooltip), "master log until cut-over");
+            tc.chooseTab("subjects");
+            tc.verifyTrue(on("Edit / Supersede"), "an animal's other fields are still edited");
+            tc.verifyFalse(on("Add colony record…"), "but no animal is put on a protocol");
+            tc.verifyTrue(on("Add Event") && on("Add Session") && on("Add Project"));
+
+            shortcuts = {"subjects", "s", {'control', 'shift'}, "Add subject"
+                "subjects", "b", {'control', 'shift'}, "Add colony record"
+                "pairs", "d", {'control'}, "Edit"
+                "assignments", "delete", {'control'}, "Withdraw an assignment"};
+            for i = 1:size(shortcuts, 1)
+                tc.chooseTab(shortcuts{i, 1});
+                setappdata(groot, "TagGuiTests_alerts", []);
+                TagGuiTests.key(m.Fig, shortcuts{i, 2}, shortcuts{i, 3});
+                a = TagGuiTests.alerts();
+                tc.assertNumElements(a, 1, shortcuts{i, 4});
+                tc.verifyEqual(a.Title, shortcuts{i, 4});
+                tc.verifySubstring(a.Message, "master log until cut-over");
+                tc.dismissAlertDialog(m.Fig);
+            end
+
+            obs = tc.withWindow("New event", ...
+                @() TagGuiTests.key(m.Fig, "e", {'control', 'shift'}, char(5)), ...
+                @(f, obs) local_types(f, obs));
+            tc.verifyTrue(ismember("surgery", obs("types")) && ismember("husbandry", obs("types")));
+            tc.verifyFalse(any(ismember(["birth", "endpoint"], obs("types"))));
+
+            tc.selectRow("usage", code);
+            tc.verifyTrue(on("Add colony record…") && on("Edit / Supersede"), "approved numbers stay open");
+            obs = tc.withWindow("Approved numbers", @() tc.press(btn("Edit / Supersede")), ...
+                @(f, obs) local_number(f, obs));
+            tc.verifyTrue(obs("opened"));
+            tc.verifyEqual(double(tc.Fx.scalar("SELECT approved_n AS v FROM lab.protocol_species_limit " + ...
+                "WHERE protocol_code = " + LabScratchDb.quote(code))), 12, "and the database takes one");
+
+            tc.enterColonyIn("database");
+            TagGuiTests.key(m.Fig, "r", {'control'}, char(18));
+            tc.verifyFalse(logical(notice.Visible));
+            tc.chooseTab("litters");
+            tc.verifyTrue(on("Add Subject") && on("Add colony record…") && on("Edit / Supersede"));
+
+            function local_types(f, obs)
+                dd = findall(f, "Type", "uidropdown");
+                obs("types") = string(dd.Items);
+                TagGuiTests.key(f, "escape", {});
+            end
+
+            function local_number(f, obs)
+                obs("opened") = true;
+                tc.typeIn(TagGuiTests.formField(f, "Approved number"), "12");
+                dd = TagGuiTests.formField(f, "Species");
+                items = string(dd.Items);
+                tc.chooseIn(dd, items(contains(items, "(meriones_unguiculatus)")));
+                setappdata(groot, "TagGuiTests_confirmAnswer", "Save");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
+            end
+        end
+
+        function subjectEditorKeepsWhatTheMasterLogHolds(tc)
+            % Until cut-over an animal's project, sex, date of birth and
+            % notes are shown and not editable, with the reason; its strain
+            % is edited as ever.
+            w = tc.Fx.makeWorld("gui-held", 0);
+            m = tc.mainParts();
+            tc.enterColonyIn("master_log");
+            TagGuiTests.key(m.Fig, "r", {'control'}, char(18));
+            tc.selectRow("subjects", w.SubjectId);
+            obs = tc.withWindow("Edit subject", ...
+                @() TagGuiTests.key(m.Fig, "d", {'control'}, char(4)), @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("on"), [false false false false], "Project, Sex, Date of birth, Notes");
+            tc.verifySubstring(obs("why"), "master log until cut-over");
+            tc.verifySubstring(obs("note"), "Project, Sex, Date of birth, Notes");
+            tc.verifyEqual(obs("open"), [true true true true], "Species, Strain, Genotype, Source");
+            tc.verifyEmpty(TagGuiTests.alerts());
+            tc.verifyEqual(string(tc.Fx.scalar("SELECT strain AS v FROM lab.subject WHERE subject_id = " + ...
+                LabScratchDb.quote(w.SubjectId))), "gui strain");
+
+            function local_steps(f, obs)
+                born = findall(TagGuiTests.formField(f, "Date of birth"), "Tag", "date");
+                obs("on") = [logical(TagGuiTests.formField(f, "Project").Enable), ...
+                    logical(TagGuiTests.formField(f, "Sex").Enable), logical(born.Enable), ...
+                    logical(TagGuiTests.formField(f, "Notes").Enable)];
+                obs("why") = string(TagGuiTests.formField(f, "Sex").Tooltip);
+                obs("note") = string(findall(f, "Tag", "form:note").Text);
+                obs("open") = [logical(TagGuiTests.formField(f, "Species").Enable), ...
+                    logical(TagGuiTests.formField(f, "Strain").Enable), ...
+                    logical(TagGuiTests.formField(f, "Genotype").Enable), ...
+                    logical(TagGuiTests.formField(f, "Source").Enable)];
+                tc.typeIn(TagGuiTests.formField(f, "Strain"), "gui strain");
+                setappdata(groot, "TagGuiTests_confirmAnswer", "Save");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
+            end
+        end
+
+        function aRefusalUntilCutOverIsOneAlertAndTheFormStays(tc)
+            % The switch changes while a form is open: the write is refused,
+            % the database's sentence is shown once, without the driver's
+            % words, the form keeps what was typed, and the main window
+            % reads the switch again. So for an event, whose failed save
+            % otherwise asks the database what became of it.
+            w = tc.Fx.makeWorld("gui-refused", 0);
+            m = tc.mainParts();
+            notice = findall(m.Fig, "Tag", "colony:notice");
+            sexNow = @() string(tc.Fx.scalar("SELECT sex AS v FROM lab.subject WHERE subject_id = " + ...
+                LabScratchDb.quote(w.SubjectId)));
+            before = sexNow();
+            tc.chooseTab("subjects");
+            tc.press(m.Clear);                  % re-query: the subject was added after the app opened
+            tc.selectRow("subjects", w.SubjectId);
+            obs = tc.withWindow("Edit subject", ...
+                @() TagGuiTests.key(m.Fig, "d", {'control'}, char(4)), @(f, obs) local_subject(f, obs));
+            local_check(obs, "sex of subject " + w.SubjectId + " was not changed");
+            tc.verifyEqual(obs("kept"), "F", "the form keeps the choice");
+            tc.verifyTrue(obs("notice"), "the main window says it now");
+            tc.verifyEqual(sexNow(), before, "nothing was written");
+
+            tc.enterColonyIn("database");
+            TagGuiTests.key(m.Fig, "r", {'control'}, char(18));
+            obs = tc.withWindow("Add birth event", @() tc.App.showEventEditor("add", "birth", ""), ...
+                @(f, obs) local_birth(f, obs));
+            local_check(obs, "the birth of subject " + w.SubjectId + " was not added");
+            tc.verifyEqual(obs("kept"), w.SubjectId);
+            tc.verifyEqual(double(tc.Fx.scalar("SELECT count(*) AS v FROM lab.event WHERE " + ...
+                "event_type = 'birth' AND subject_id = " + LabScratchDb.quote(w.SubjectId))), 0);
+
+            function local_check(obs, what)
+                tc.verifyEqual(obs("titles"), "Entered in the master log", "one alert");
+                tc.verifyTrue(startsWith(obs("message"), "colony records are entered in the master " + ...
+                    "log until cut-over: " + what), obs("message"));
+                tc.verifySubstring(obs("message"), "Enter it in the master log");
+                tc.verifyFalse(contains(obs("message"), ["Driver Error", "Nothing was saved", "CONTEXT"]));
+                tc.verifyTrue(obs("open"), "the form is still open");
+            end
+
+            function local_subject(f, obs)
+                sexDd = TagGuiTests.formField(f, "Sex");
+                tc.chooseIn(sexDd, "F");
+                local_save(f, obs);
+                obs("kept") = string(sexDd.Value);
+                obs("notice") = logical(notice.Visible);
+                TagGuiTests.key(f, "escape", {});
+            end
+
+            function local_birth(f, obs)
+                idEf = TagGuiTests.formField(f, "Subject id");
+                tc.typeIn(idEf, w.SubjectId);
+                local_save(f, obs);
+                obs("kept") = string(idEf.Value);
+                TagGuiTests.key(f, "escape", {});
+            end
+
+            function local_save(f, obs)
+                %LOCAL_SAVE Change the switch, save, and note the alerts it gives.
+                tc.enterColonyIn("master_log");
+                setappdata(groot, "TagGuiTests_alerts", []);
+                setappdata(groot, "TagGuiTests_confirmAnswer", "Save");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
+                a = TagGuiTests.alerts();
+                obs("titles") = [a.Title];
+                obs("message") = strjoin([a.Message], newline);
+                obs("open") = ~TagGuiTests.resumed(f);
+                tc.dismissAlert(f);
+            end
+        end
+
+        function heldVariablesAndEventsSayWhy(tc)
+            % Until cut-over: the variables the master log holds are shown
+            % and neither set nor unset, others are; a birth is neither
+            % corrected nor retracted.
+            w = tc.Fx.makeWorld("gui-heldvars", 0);
+            db = tc.Fx.Db;
+            db.setVariable("subject", w.SubjectId, "marking", "L1");
+            db.setVariable("subject", w.SubjectId, "gui cage", "C7");
+            birth = db.addBirthEvent(SubjectId=w.SubjectId, ...
+                OccurredAt=datetime(2026, 7, 2, 10, 0, 0, "TimeZone", "America/New_York"));
+            m = tc.mainParts();
+            tc.enterColonyIn("master_log");
+            TagGuiTests.key(m.Fig, "r", {'control'}, char(18));
+            obs = tc.withWindow("Variables ", @() tc.App.showVariableEditor("subject", w.SubjectId), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("held"), [false false false], "Value, Save and Unset of marking");
+            tc.verifySubstring(obs("hint"), "master log until cut-over");
+            tc.verifyEqual(obs("titles"), ["Entered in the master log", "Entered in the master log"], ...
+                "Ctrl+S and Delete say it too");
+            tc.verifyEqual(obs("free"), [true true true], "and of gui cage");
+            V = db.getVariables("subject", w.SubjectId);
+            tc.verifyEqual(string(V.value_text(string(V.variable) == "marking")), "L1");
+
+            openers = {@() tc.App.showEventEditor("supersede", "", birth), ...
+                @() tc.App.showRetractDialog("event", birth)};
+            for i = 1:numel(openers)
+                setappdata(groot, "TagGuiTests_alerts", []);
+                openers{i}();
+                a = TagGuiTests.alerts();
+                tc.assertNumElements(a, 1);
+                tc.verifySubstring(a.Message, "Births and endpoints are entered in the master log");
+                tc.dismissAlertDialog(m.Fig);
+            end
+
+            function local_steps(f, obs)
+                list = findall(f, "Type", "uitable");
+                names = string(list.Data.Name);
+                box = findall(f, "Type", "uieditfield", "Placeholder", "value");
+                saveBtn = findall(f, "Type", "uibutton", "Text", "Save");
+                unsetBtn = findall(f, "Type", "uibutton", "Text", "Unset");
+                state = @() [logical(box.Editable), logical(saveBtn.Enable), logical(unsetBtn.Enable)];
+                labels = findall(f, "Type", "uilabel");
+                hint = labels(arrayfun(@(l) isequal(l.FontColor, [0.35 0.35 0.35]), labels));
+                tc.chooseIn(list, [find(names == "marking", 1), 1]);
+                obs("held") = state();
+                obs("hint") = string(hint.Text);
+                setappdata(groot, "TagGuiTests_alerts", []);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                tc.dismissAlert(f);
+                TagGuiTests.key(f, "delete", {});
+                tc.dismissAlert(f);
+                a = TagGuiTests.alerts();
+                obs("titles") = [a.Title];
+                tc.chooseIn(list, [find(names == "gui cage", 1), 1]);
+                obs("free") = state();
+                TagGuiTests.key(f, "escape", {});
+            end
+        end
+
+        function aWithdrawnFormEntryIsNotRestored(tc)
+            % A retracted event is restored by a correction; a form entry
+            % (observation) is not: the editor says so and opens no form.
+            w = tc.Fx.makeWorld("gui-entry", 0);
+            db = tc.Fx.Db;
+            q = @LabScratchDb.quote;
+            entry = labclient.Bundles.newId();
+            db.runCommand("DO $d$ DECLARE v uuid; BEGIN " + ...
+                "PERFORM lab.fn_publish_form('gui entry form', '{""format"": 1, ""sections"": " + ...
+                "[{""fields"": [{""widget"": ""text"", ""variable"": ""gui entry text""}]}]}'); " + ...
+                "v := lab.fn_add_subject_form(" + q(w.SubjectId) + ", 'gui entry form'); " + ...
+                "PERFORM lab.fn_record_observation(" + q(entry) + ", v, now(), 'one', " + ...
+                "'{""gui entry text"": ""x""}'); END $d$");
+            db.retractEvent(entry, "gui test");
+            tc.App.showEventEditor("supersede", "", entry);
+            a = TagGuiTests.alerts();
+            tc.assertNumElements(a, 1);
+            tc.verifySubstring(a.Message, "a withdrawn entry stays withdrawn");
+            tc.verifyEmpty(TagGuiTests.findWindow("Supersede"));
+            tc.dismissAlertDialog(tc.App.Fig);
         end
 
         function subjectsTabShowsProjectBadges(tc)
@@ -2298,19 +2585,6 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
             [~, err] = CarasLabDBApp.parseNumber("71,9");
             tc.verifySubstring(err, "comma");
-        end
-
-        function pupIdsAreFourDigitsInSequence(tc)
-            % CarasLabDBApp.pupIds: SUBJ-ID- and four digits after the
-            % highest in use; never a fifth digit, never one used again.
-            [ids, problem] = CarasLabDBApp.pupIds(0, 2);
-            tc.verifyEqual(ids, ["SUBJ-ID-0001"; "SUBJ-ID-0002"]);
-            tc.verifyEqual(problem, "");
-            tc.verifyEqual(CarasLabDBApp.pupIds(99, 1), "SUBJ-ID-0100");
-            tc.verifyEqual(CarasLabDBApp.pupIds(9997, 2), ["SUBJ-ID-9998"; "SUBJ-ID-9999"]);
-            [ids, problem] = CarasLabDBApp.pupIds(9998, 2);
-            tc.verifyEmpty(ids);
-            tc.verifySubstring(problem, "Only 1 subject id(s)");
         end
 
         function weightsAreBandedExactlyAsOnTheFormsPage(tc)
@@ -2981,6 +3255,12 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.addTeardown(@() delete(findall(groot, "Type", "figure", "Tag", "CarasLabDBApp:integrity")));
         end
 
+        function enterColonyIn(tc, where)
+            %ENTERCOLONYIN Say where colony records are entered, as the owner does (OPENAPP's teardown puts "database" back).
+            tc.Fx.Admin.runCommand("UPDATE lab.colony_entry SET entered_in = " + ...
+                LabScratchDb.quote(where) + " WHERE entered_in <> " + LabScratchDb.quote(where));
+        end
+
         function chooseTab(tc, key)
             tc.choose(findall(tc.App.Fig, "Type", "uitab", "Tag", key));
         end
@@ -3214,6 +3494,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("Copies of a file");
             TagGuiTests.closeWindows("Add litter");
             TagGuiTests.closeWindows("Edit litter");
+            TagGuiTests.closeWindows("Edit subject");
+            TagGuiTests.closeWindows("Add birth event");
+            TagGuiTests.closeWindows("New event");
             TagGuiTests.closeWindows("Approved numbers");
             TagGuiTests.closeWindows("Daily husbandry");
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
@@ -3595,6 +3878,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             %FINDWINDOW The open figures whose name starts with PREFIX.
             f = findall(groot, "Type", "figure");
             f = f(startsWith(string({f.Name}), prefix));
+        end
+
+        function h = formField(f, label)
+            %FORMFIELD The control beside LABEL on a pFormDialog form.
+            lab = findall(f, "Type", "uilabel", "Text", char(label));
+            kids = lab.Parent.Children;
+            h = kids(arrayfun(@(k) k.Layout.Row(1) == lab.Layout.Row(1) && ...
+                k.Layout.Column(1) == 2, kids));
         end
 
         function closeWindows(prefix)

@@ -12,6 +12,10 @@ the database's reason, and the form stays open with what you typed.
 The message starts with *Nothing was saved* and gives the reason, usually a value
 the database does not accept. The form is still open. Change it and save again.
 
+A message that begins with *colony records are entered in the master log until
+cut-over* means that nothing was written either:
+[enter it in the master log](Colony-and-Protocols#while-the-master-log-is-in-use).
+
 ## The event was saved after all
 
 The connection can drop just as the answer comes back. The app then looks, finds

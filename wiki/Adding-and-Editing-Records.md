@@ -39,6 +39,11 @@ can rename an animal. Choose the project and the species; sex is M, F or U
 
 To change an animal, select it and press **Edit / Supersede** (Ctrl+D).
 
+While colony records are entered in the lab's master log, **Add Subject** is grey,
+and an animal's project, sex, date of birth and notes are shown but cannot be
+changed here: see
+[While the master log is in use](Colony-and-Protocols#while-the-master-log-is-in-use).
+
 Pups of a recorded litter are better added
 [with the litter](Colony-and-Protocols#pups): their ids, date of birth and
 parents are then filled in for you.
@@ -57,6 +62,9 @@ behavior, husbandry, endpoint, histology or analysis. The form then has the
 fields every event has (when, animal, session, notes) and those of that type.
 
 **Occurred at** starts as now. Set it to when it happened.
+
+Birth and endpoint are not in the list
+[while the master log is in use](Colony-and-Protocols#while-the-master-log-is-in-use).
 
 Weights of many animals are quicker in [Daily husbandry](Daily-Husbandry).
 Observations made on a lab form are entered on the forms page in the browser:

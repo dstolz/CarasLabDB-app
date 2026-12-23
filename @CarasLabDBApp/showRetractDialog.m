@@ -23,7 +23,9 @@ function showRetractDialog(obj, kind, entityId)
 %   lab.fn_retract; Cancel (Esc) writes nothing. A row that is already
 %   retracted, or that has been superseded (only the current version of a
 %   row can be retracted), is reported instead of opening the dialog, and
-%   the database refuses both in any case.
+%   the database refuses both in any case. So is a birth or an endpoint while
+%   colony records are entered in the lab's master log
+%   (CarasLabDBApp.colonyOffers).
 %
 %   See also CARASLABDB/RETRACTEVENT, CARASLABDB/RETRACTARTIFACT,
 %   CARASLABDBAPP/SHOWEVENTEDITOR, CARASLABDBAPP/SHOWINTEGRITYREPORT.
@@ -38,10 +40,15 @@ function showRetractDialog(obj, kind, entityId)
 
     % Where the row stands. The view and its id column are fixed per kind;
     % the id is passed as a SQL literal.
+    eventType = "";
+    typeCol = "";
+    if kind == "event"
+        typeCol = ", event_type";
+    end
     try
         V = db.runQuery( ...
             "SELECT coalesce(superseded_by::text, '') AS superseded_by, " + ...
-            "CASE WHEN is_retracted THEN 1 ELSE 0 END AS is_retracted FROM " + ...
+            "CASE WHEN is_retracted THEN 1 ELSE 0 END AS is_retracted" + typeCol + " FROM " + ...
             obj.pQualify(kind + "_version") + " WHERE " + kind + "_id = " + ...
             CarasLabDB.sqlLiteral(entityId) + ";");
         if height(V) > 0
@@ -57,14 +64,23 @@ function showRetractDialog(obj, kind, entityId)
                     "Icon", "info");
                 return
             end
+            if kind == "event"
+                eventType = string(V.event_type(1));
+            end
         end
     catch
         % The state could not be read; the database still refuses to retract
         % a superseded or an already retracted row.
     end
 
+    [offered, why] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "retract", eventType);
+    if ~offered
+        uialert(obj.Fig, why, "Retract");
+        return
+    end
+
     rowText = CarasLabDBApp.describeRow(db, kind, entityId);
-    explain = local_explain(db, kind, entityId);
+    explain = local_explain(db, kind, entityId, eventType);
     busy = false;
     retracted = false;
 
@@ -160,7 +176,9 @@ function showRetractDialog(obj, kind, entityId)
             end
         catch retractErr
             busy = false;
-            uialert(f, string(retractErr.message), "Not retracted");
+            if ~obj.pTellRefusal(retractErr, f)
+                uialert(f, string(retractErr.message), "Not retracted");
+            end
             return
         end
         busy = false;
@@ -170,7 +188,7 @@ function showRetractDialog(obj, kind, entityId)
 end
 
 % =============================================================================
-function txt = local_explain(db, kind, entityId)
+function txt = local_explain(db, kind, entityId, eventType)
     %LOCAL_EXPLAIN What retracting this row does, and what else it touches.
     txt = "Retract a row that should never have been recorded (entered twice, " + ...
         "registered by mistake). If a value is merely wrong, cancel and correct it " + ...
@@ -179,7 +197,9 @@ function txt = local_explain(db, kind, entityId)
         "who retracted it, but it leaves the active views: it is no longer listed " + ...
         "while Active only is ticked and no longer counts as current. A retraction " + ...
         "is permanent; ";
-    if kind == "event"
+    if eventType == "observation"
+        txt = txt + "a form entry that was withdrawn stays withdrawn, and takes no correction.";
+    elseif kind == "event"
         txt = txt + "superseding the retracted event later (untick Active only, " + ...
             "select it, Edit / Supersede) restores it as a current event.";
     else

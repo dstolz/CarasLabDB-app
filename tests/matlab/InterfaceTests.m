@@ -124,7 +124,7 @@ classdef InterfaceTests < matlab.unittest.TestCase
                 "variables", ["project", "subject", "session", "event", "artifact"], ...
                 "locate", "artifact", "copies", "artifact", "disposition", "artifact", ...
                 "retract", ["event", "artifact", "assignment"], ...
-                "colony", entities);
+                "colony", entities, "subject", entities);
             for action = reshape(string(fieldnames(applies)), 1, [])
                 for entity = entities
                     [enabled, tip, label] = CarasLabDBApp.rowAction(action, entity);
@@ -138,6 +138,113 @@ classdef InterfaceTests < matlab.unittest.TestCase
             tc.verifyEqual(label, "Withdraw…", "an assignment is withdrawn, not retracted");
             tc.verifyError(@() CarasLabDBApp.rowAction("nothing", "event"), ...
                 "MATLAB:validators:mustBeMember");
+        end
+
+        function whatTheMasterLogHoldsIsNotOfferedUntilCutOver(tc)
+            % colonyOffers follows the list of lab.fn_colony_entry_guard, and
+            % says the reason; with the switch on "database" (or an answer
+            % this app does not know) everything is offered.
+            held = {
+                "add", ["subject", "pair", "litter", "protocol", "assignment", "birth", "endpoint"]
+                "edit", ["pair", "litter", "protocol", "assignment", "birth", "endpoint"]
+                "withdraw", "assignment"
+                "retract", ["birth", "endpoint"]
+                "field", ["project_id", "sex", "date_of_birth", "notes"]
+                "variable", ["subject:marking", "subject:lab member", "subject:slide box", ...
+                    "subject:housed with which non-littermates", "project:data log number"]};
+            free = {
+                "add", ["project", "session", "usage", "surgery", "recording", "behavior", ...
+                    "husbandry", "histology", "analysis"]
+                "edit", ["project", "subject", "session", "event", "usage", "surgery", "observation", ""]
+                "withdraw", ""
+                "retract", ["surgery", "observation", "husbandry", ""]
+                "field", ["subject_id", "species_code", "strain", "genotype", "source"]
+                "variable", ["subject:baseline weight", "session:marking", "subject:data log number", "subject:-"]};
+            for k = 1:size(held, 1)
+                for what = held{k, 2}
+                    label = held{k, 1} + " " + what;
+                    [offered, why] = CarasLabDBApp.colonyOffers("master_log", held{k, 1}, what);
+                    tc.verifyFalse(offered, label);
+                    tc.verifySubstring(why, "entered in the master log until cut-over", label);
+                    for where = ["database", "elsewhere"]
+                        [offered, why] = CarasLabDBApp.colonyOffers(where, held{k, 1}, what);
+                        tc.verifyTrue(offered, label + ", " + where);
+                        tc.verifyEqual(why, "", label + ", " + where);
+                    end
+                end
+                for what = free{k, 2}
+                    [offered, why] = CarasLabDBApp.colonyOffers("master_log", free{k, 1}, what);
+                    tc.verifyTrue(offered, free{k, 1} + " " + what);
+                    tc.verifyEqual(why, "");
+                end
+            end
+        end
+
+        function buttonsSayTheMasterLogUntilCutOver(tc)
+            % rowAction with where colony records are entered: what is
+            % closed is disabled, with its shortcut and the reason in the
+            % tooltip; every other answer is the one without the switch.
+            entities = ["project", "subject", "session", "event", "artifact", ...
+                "protocol", "assignment", "usage", "pair", "litter", ""];
+            closedOn = struct( ...
+                "edit", ["protocol", "assignment", "pair", "litter"], ...
+                "tags", strings(1, 0), "variables", strings(1, 0), "locate", strings(1, 0), ...
+                "copies", strings(1, 0), "disposition", strings(1, 0), ...
+                "retract", "assignment", ...
+                "colony", setdiff(entities, "usage"), "subject", entities);
+            for action = reshape(string(fieldnames(closedOn)), 1, [])
+                for entity = entities
+                    what = action + " on '" + entity + "'";
+                    [on, tip, label] = CarasLabDBApp.rowAction(action, entity);
+                    [on1, tip1, label1, closed] = CarasLabDBApp.rowAction(action, entity, "database");
+                    tc.verifyEqual({on1, tip1, label1, closed}, {on, tip, label, ""}, what);
+                    [on1, tip1, label1, closed] = CarasLabDBApp.rowAction(action, entity, "master_log");
+                    tc.verifyEqual(label1, label, what);
+                    if ismember(entity, closedOn.(action))
+                        tc.verifyFalse(on1, what);
+                        tc.verifyTrue(startsWith(tip1, label + " (Ctrl+"), what + ": its shortcut");
+                        tc.verifyTrue(endsWith(tip1, closed), what + ": the reason");
+                        tc.verifySubstring(closed, "Colony records are entered in the master log until " + ...
+                            "cut-over; they are copied in from it.");
+                        tc.verifySubstring(closed, "Protocol use tab", what);
+                    else
+                        tc.verifyEqual({on1, tip1, closed}, {on, tip, ""}, what);
+                    end
+                end
+            end
+        end
+
+        function aRefusalIsShownInTheDatabasesWords(tc)
+            sentence = "colony records are entered in the master log until cut-over: " + ...
+                "subject SUBJ-ID-0123 was not added";
+            hint = "Enter it in the master log; the scheduled copy brings it into the database.";
+            want = sentence + newline + newline + hint;
+            context = "CONTEXT:  PL/pgSQL function lab.fn_require_colony_entry(text) line 15 at RAISE";
+            tc.verifyEqual(CarasLabDBApp.refusalText("Driver Error: ERROR:  " + sentence + newline + ...
+                "HINT:  " + hint + newline + context), want);
+            tc.verifyEqual(CarasLabDBApp.refusalText("Driver Error: ERROR:  " + sentence + sprintf("\r\n") + ...
+                "  Hint: " + hint), want);
+            tc.verifyEqual(CarasLabDBApp.refusalText("ERROR: " + sentence + newline + context), sentence);
+            tc.verifyEqual(CarasLabDBApp.refusalText(sentence), sentence, "without the driver's words");
+            % and no window shows it in any other way: whatever writes what
+            % the master log holds hands its error to pTellRefusal first
+            for name = ["showSubjectEditor", "showColonyEditor", "showEventEditor", ...
+                    "showVariableEditor", "showRetractDialog"]
+                tc.verifySubstring(InterfaceTests.source(name), "obj.pTellRefusal(", name);
+            end
+        end
+
+        function theAppMakesNoSubjectId(tc)
+            % The next pup ids are the database's (CarasLabDB.nextPupIds).
+            tc.verifyFalse(isfile(fullfile(InterfaceTests.appFolder(), "pupIds.m")));
+            tc.verifyFalse(ismember("pupIds", string(methods("CarasLabDBApp"))));
+            tc.verifySubstring(InterfaceTests.source("pPupsSection"), "obj.Db.nextPupIds(n)");
+            listing = dir(fullfile(InterfaceTests.appFolder(), "*.m"));
+            for k = 1:numel(listing)
+                src = char(InterfaceTests.source(erase(string(listing(k).name), ".m")));
+                tc.verifyEmpty(regexp(src, 'SUBJ-ID-(?:\[|%|"|'')', "once"), listing(k).name + ...
+                    ": no pattern of the lab's ids and none put together");
+            end
         end
 
         function theShortcutListsAreWhatTheWindowsTake(tc)

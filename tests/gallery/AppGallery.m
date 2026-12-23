@@ -126,6 +126,16 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
         function mainAssignments(tc)
             tc.tab("assignments", "03-main-assignments");
         end
+        function mainLittersUntilCutOver(tc)
+            % the notice, and the buttons it disables, while colony records
+            % are entered in the lab's master log
+            fx = tc.getSharedTestFixtures("LabScratchDb");
+            tc.addTeardown(@() fx.Admin.runCommand("UPDATE lab.colony_entry SET entered_in = 'database'"));
+            fx.Admin.runCommand("UPDATE lab.colony_entry SET entered_in = 'master_log'");
+            fig = tc.App.Fig;
+            feval(fig.KeyPressFcn, fig, struct("Key", 'r', "Modifier", {{'control'}}, "Character", ''));
+            tc.tab("litters", "13-main-litters-master-log");
+        end
         function mainCustomSql(tc)
             tc.tab("sql", "04-main-custom-sql");
         end

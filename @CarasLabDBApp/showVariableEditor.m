@@ -30,6 +30,10 @@ function showVariableEditor(obj, kind, entityId)
 %                description -- and set its first value on this row (Ctrl+N).
 %                The definition and the value are written in one call.
 %
+%   While colony records are entered in the lab's master log, the variables it
+%   holds (CarasLabDBApp.colonyOffers) are shown but neither set nor unset
+%   here, and the line below the boxes says why.
+%
 %   Nothing is written by typing, by Enter in a text box or when a box loses
 %   focus: only Save, Unset (confirmed) and the New… form's OK write. A
 %   refusal by the database (other units, a retired variable, a variable that
@@ -96,10 +100,10 @@ function showVariableEditor(obj, kind, entityId)
         "Tooltip", "Type and units are fixed by the variable's definition");
     noteEd = uieditfield(ed, "text", "Placeholder", "note (optional)", ...
         "Tooltip", "Stored with the value you save or unset");
-    CarasLabDBApp.withIcon(uibutton(ed, "Text", "Save", "FontWeight", "bold", ...
+    saveBtn = CarasLabDBApp.withIcon(uibutton(ed, "Text", "Save", "FontWeight", "bold", ...
         "Tooltip", "Save the value (Ctrl+S)", ...
         "ButtonPushedFcn", @(~,~) onSave()), "save");
-    CarasLabDBApp.withIcon(uibutton(ed, "Text", "Unset", ...
+    unsetBtn = CarasLabDBApp.withIcon(uibutton(ed, "Text", "Unset", ...
         "Tooltip", "Remove the chosen variable's value from this row (Delete)", ...
         "ButtonPushedFcn", @(~,~) onUnset()), "remove");
     CarasLabDBApp.withIcon(uibutton(ed, "Text", "New…", ...
@@ -204,6 +208,16 @@ function showVariableEditor(obj, kind, entityId)
         %   has none), ready to be edited; nothing is written.
         chosen = string(varDd.Value);
         p = find(pick.Name == chosen, 1);
+        [offered, why] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "variable", kind + ":" + chosen);
+        valEd.Editable = matlab.lang.OnOffSwitchState(offered);
+        saveBtn.Enable = matlab.lang.OnOffSwitchState(offered);
+        unsetBtn.Enable = matlab.lang.OnOffSwitchState(offered);
+        saveBtn.Tooltip = "Save the value (Ctrl+S)";
+        unsetBtn.Tooltip = "Remove the chosen variable's value from this row (Delete)";
+        if ~offered
+            saveBtn.Tooltip = "Save (Ctrl+S) is not offered for " + chosen + ". " + why;
+            unsetBtn.Tooltip = "Unset (Delete) is not offered for " + chosen + ". " + why;
+        end
         if isempty(p)
             unitsLbl.Text = "";
             valEd.Value = '';
@@ -228,6 +242,9 @@ function showVariableEditor(obj, kind, entityId)
             about = about + ": " + pick.Desc(p);
         end
         hint.Text = about + " · " + state;
+        if ~offered
+            hint.Text = "Not changed here: " + chosen + ". " + why + " · " + state;
+        end
         hint.Tooltip = hint.Text;           % the line can be longer than the window
     end
 
@@ -253,6 +270,9 @@ function showVariableEditor(obj, kind, entityId)
         p = find(pick.Name == chosen, 1);
         if isempty(p)
             uialert(f, "Choose a variable first, or press New… to define one.", "Variables");
+            return
+        end
+        if heldElsewhere(f, chosen)
             return
         end
         txt = strtrim(string(valEd.Value));
@@ -301,12 +321,23 @@ function showVariableEditor(obj, kind, entityId)
         catch saveErr
             % Other units, a retired variable, a kind it does not apply to:
             % the database's own explanation.
-            uialert(f, string(saveErr.message), "Variable not saved");
+            if ~obj.pTellRefusal(saveErr, f)
+                uialert(f, string(saveErr.message), "Variable not saved");
+            end
             return
         end
         noteEd.Value = '';
         reload(chosen);
         status.Text = "Saved " + chosen + " = " + shownNew + ".";
+    end
+
+    function held = heldElsewhere(fig, name)
+        %HELDELSEWHERE Whether variable NAME is entered in the master log now; an alert on FIG if so.
+        [free, reason] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "variable", kind + ":" + name);
+        held = ~free;
+        if held
+            uialert(fig, name + ": " + reason, "Entered in the master log");
+        end
     end
 
     function onUnset()
@@ -315,6 +346,9 @@ function showVariableEditor(obj, kind, entityId)
         if chosen == NONE
             uialert(f, "Choose a variable, or select its row in the list, first.", ...
                 "Unset variable");
+            return
+        end
+        if heldElsewhere(f, chosen)
             return
         end
         c = find(cur.Name == chosen, 1);
@@ -346,7 +380,9 @@ function showVariableEditor(obj, kind, entityId)
         try
             db.unsetVariable(kind, entityId, chosen, unsetArgs{:});
         catch unsetErr
-            uialert(f, string(unsetErr.message), "Variable not unset");
+            if ~obj.pTellRefusal(unsetErr, f)
+                uialert(f, string(unsetErr.message), "Variable not unset");
+            end
             return
         end
         noteEd.Value = '';
@@ -390,6 +426,9 @@ function showVariableEditor(obj, kind, entityId)
             return
         end
         canon = string(CarasLabDB.normalizeVariableName(formValues.Name));
+        if heldElsewhere(formFig, canon)
+            return
+        end
         if ismember(canon, pick.Name)
             uialert(formFig, "A variable named '" + canon + "' already exists. Cancel " + ...
                 "this form and choose it in the Variable list.", "New variable");
@@ -432,7 +471,9 @@ function showVariableEditor(obj, kind, entityId)
         catch newErr
             % For example a name that exists already for another kind of
             % row, or in other units: the database's own explanation.
-            uialert(formFig, string(newErr.message), "Variable not saved");
+            if ~obj.pTellRefusal(newErr, formFig)
+                uialert(formFig, string(newErr.message), "Variable not saved");
+            end
             return
         end
         newName = canon;

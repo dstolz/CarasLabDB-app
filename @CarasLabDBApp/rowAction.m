@@ -1,4 +1,4 @@
-function [enabled, tip, label] = rowAction(action, entity)
+function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
 %ROWACTION Whether a main-window button applies on a tab, and what it says there.
 %
 %   [enabled, tip, label] = CarasLabDBApp.rowAction(action, entity) for the
@@ -6,22 +6,31 @@ function [enabled, tip, label] = rowAction(action, entity)
 %   "retract" or "colony" on a tab whose rows are ENTITY (the Entity of the
 %   tab definitions, CarasLabDBApp.pTabDefs; "" on the Custom SQL tab).
 %   ENABLED is false where the action has no row it could act on, and TIP
-%   then says why and where it works. LABEL is the button's text.
+%   then says why and where it works. LABEL is the button's text. "subject"
+%   is Add Subject, which applies on every tab.
+%
+%   [...] = CarasLabDBApp.rowAction(action, entity, enteredIn) goes by where
+%   colony records are entered too (CarasLabDB.getColonyEntry; "database"
+%   when left out): while that is "master_log" what the database would refuse is
+%   disabled (CarasLabDBApp.colonyOffers), and CLOSED is the reason ("" for
+%   every other button, whether it applies or not).
 %
 %   It goes by the tab only, never by the selection: with no row selected the
 %   button is enabled and says "Select a row first." The shortcuts are not
 %   affected either: on another tab they answer in an alert, as they always
 %   did. No database and no window is needed.
 %
-%   See also CARASLABDBAPP/BUILDUI, CARASLABDBAPP/SHOWSHORTCUTHELP.
+%   See also CARASLABDBAPP/BUILDUI, CARASLABDBAPP/COLONYOFFERS, CARASLABDBAPP/SHOWSHORTCUTHELP.
 
     arguments
         action (1,1) string {mustBeMember(action, ["edit", "tags", "variables", ...
-            "locate", "copies", "disposition", "retract", "colony"])}
+            "locate", "copies", "disposition", "retract", "colony", "subject"])}
         entity (1,1) string
+        enteredIn (1,1) string = "database"
     end
 
     enabled = true;
+    closed = "";
     switch action
         case "edit"
             label = "Edit / Supersede";
@@ -49,6 +58,7 @@ function [enabled, tip, label] = rowAction(action, entity)
                     enabled = false;
                     tip = "Edits the selected row of a browse tab" + keys;
             end
+            [~, closed] = CarasLabDBApp.colonyOffers(enteredIn, "edit", entity);
 
         case {"tags", "variables"}
             if action == "tags"
@@ -93,6 +103,7 @@ function [enabled, tip, label] = rowAction(action, entity)
                 label = "Withdraw…";
                 tip = "Withdraw the selected protocol assignment, entered in error; asks for " + ...
                     "the reason" + keys;
+                [~, closed] = CarasLabDBApp.colonyOffers(enteredIn, "withdraw", entity);
             elseif ismember(entity, ["event", "artifact"])
                 tip = "Retract the selected " + entity + " that should never have been " + ...
                     "recorded; asks for the reason" + keys;
@@ -117,6 +128,23 @@ function [enabled, tip, label] = rowAction(action, entity)
                     tip = "Add a protocol, a breeder pair or a litter, or put a subject on a " + ...
                         "protocol: it asks which" + keys;
             end
+            if entity ~= "usage"        % there it is an approved number
+                kind = entity;
+                if ~ismember(kind, ["protocol", "pair", "litter"])
+                    kind = "assignment";    % what it adds on Subjects, and asks for first elsewhere
+                end
+                [~, closed] = CarasLabDBApp.colonyOffers(enteredIn, "add", kind);
+            end
+
+        case "subject"
+            label = "Add Subject";
+            keys = " (Ctrl+Shift+S)";
+            tip = "Add a subject" + keys;
+            [~, closed] = CarasLabDBApp.colonyOffers(enteredIn, "add", "subject");
+    end
+    if strlength(closed) > 0            % only where KEYS is set above
+        enabled = false;
+        tip = label + keys + " is not offered now. " + closed;
     end
 end
 
