@@ -19,6 +19,11 @@ the last two digits of the year and a capital letter, **27A** first, then 27B,
 and 28A the first of 2028 (`CarasLabDBApp.Version`). The server and the client
 use the same scheme.
 
+How to use it, task by task, is in the
+[wiki](https://github.com/dstolz/CarasLabDB-app/wiki); **Help** (F1) in any window
+of the app opens the page about that window. The pages are the files of
+[`wiki/`](wiki/Home.md).
+
 ## Clone
 
 ```

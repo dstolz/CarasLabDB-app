@@ -204,8 +204,8 @@ schema.
   through `getpref`/`setpref` (`loadPrefs`/`savePrefs`).
 - **How the windows are laid out.** The main window has three named rows of
   actions above the filters and the tabs: *Add* (Project, Subject, Session,
-  Event, colony record, in the order of the tabs; then Husbandry…, and Help at
-  the end), *Selected row* (Edit / Supersede, Tags…, Variables…; *Its file*:
+  Event, colony record, in the order of the tabs; then Husbandry…, and
+  Shortcuts and Help at the end), *Selected row* (Edit / Supersede, Tags…, Variables…; *Its file*:
   Locate file…, Copy of…, File disposition…; Retract… last, apart from the
   everyday ones) and *Tools* (Copy / move files…, Scan directories…;
   Integrity…, Ask…; and, directly above the tabs, *This tab*: Refresh, Export →
@@ -214,13 +214,30 @@ schema.
   disabled and its tooltip says why and where it works: `CarasLabDBApp.rowAction`
   (database-free) is the one place, by the tab and never by the selection, and
   the shortcut still answers in an alert; on Assignments Retract… reads
-  Withdraw…. Every button says its shortcut in its tooltip, and every window has
-  Help (Ctrl+?). The foot of a window is: its own tools, Refresh, Help, Close or
+  Withdraw…. Every button says its shortcut in its tooltip. The
+  foot of a window is: its own tools, Refresh, Shortcuts, Help, Close or
   Cancel, and at the far right the main button, in bold (where the main button
   belongs to a form, as Save in the variables editor, it stays beside its
   fields, bold too). A shortcut added to a
   window's `KeyPressFcn` is added to `showShortcutHelp` (`InterfaceTests`
   compares the two).
+- **Help.** Every window has **Shortcuts** (Ctrl+?, `showShortcutHelp`) and
+  **Help** (F1, `CarasLabDBApp.openHelp(topic, fig)`), which opens that window's
+  section of the app's wiki in the browser. The wiki is the folder `wiki/`, exactly
+  what the GitHub wiki holds; `wiki/help-topics.json` maps each topic (`app.husbandry`)
+  to a page and a heading's anchor, and `CarasLabDBApp.helpUrl` reads it. Rules a
+  change must keep: a new window gets a topic, a section in the wiki and an entry in the
+  map, a form through `pFormDialog`'s last argument; a change of a label, a shortcut or
+  of what a window does is made in the wiki in the same change; a heading the map
+  names keeps its text, or the map moves with it. In the wiki bold is for texts of
+  the app only, examples are gerbils and ids like `SUBJ-ID-0123`, nothing planned is
+  described, what the database is stays in the server's wiki (a link), and no real
+  person, protocol, host or path is named: the wiki is public. `python
+  tests/check_wiki.py` (CI) checks it; `--write-shortcuts` writes the shortcut page
+  from `showShortcutHelp`. Only https addresses made by `helpUrl` are opened, with
+  nothing of the data in them. `CarasLabDBApp.helpSettings(Enabled=false)` switches it
+  off for a computer without internet access; it and `BaseURL=` are in the app's
+  preferences. A test never opens a browser (`alertSpy/web`).
 - **Icons** are the app's own drawings, `@CarasLabDBApp/icons/<name>.svg`: plain
   shapes, 16 by 16 pixels, no text, in mid-tone colours that show on a light
   and on a dark window. A button gets one with `CarasLabDBApp.withIcon(b, name)`
@@ -384,6 +401,8 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   colour. To look at them, save the log and run `python tests/screen_to_log.py
   --decode LOG FOLDER`. They check nothing and never fail the job. A new
   window worth seeing gets a method in `AppGallery`.
+- **The wiki**: `python tests/check_wiki.py` (and `--self-test`); standard library, no
+  network.
 - **Syntax check without MATLAB**: `python tests/check_matlab_syntax.py` (needs
   Octave; a parse only; the client is not parsed here).
 - **Start the app**: `startCarasLabDBApp`; `examples/carasLabDBApp_demo.m` is the
