@@ -90,6 +90,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
             db.addProtocol(Code="R-JAN-25-03", Title="Hearing in noise in gerbils", ...
                 ApprovedOn=datetime(2025, 1, 15), ExpiresOn=datetime(2028, 1, 14));
             db.setProtocolSpeciesLimit("R-JAN-25-03", gerbil, 40);
+            db.addProtocol(Code="R-NEW-26-01", Title="A protocol without a number yet");
             for k = 1:4
                 db.assignProtocol(subjects(k), "R-JAN-25-03", AssignedOn=datetime(2026, 8, 3));
             end
@@ -159,6 +160,12 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
         end
         function husbandryGrid(tc)
             tc.dialog(@() tc.App.showHusbandryEntry(), "09-husbandry", @AppGallery.typeWeights);
+        end
+        function approvedNumberForm(tc)
+            % the form as Add colony record… on the Protocols tab opens it,
+            % for a protocol with no number yet
+            tc.dialog(@() tc.App.showColonyEditor("limit", "edit", "R-NEW-26-01"), ...
+                "14-approved-number");
         end
         function colonyEditor(tc)
             tc.dialog(@() tc.App.showColonyEditor("litter", "add", ""), "10-add-litter");

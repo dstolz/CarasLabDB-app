@@ -176,8 +176,8 @@ function showHusbandryEntry(obj)
     uiwait(f);
     if isvalid(f), delete(f); end
     if savedCount > 0
+        obj.refreshActiveTab();         % first: it writes the status line itself
         obj.pStatus(savedText);
-        obj.refreshActiveTab();
     end
     return
 

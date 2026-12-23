@@ -2523,6 +2523,63 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.dismissAlertDialog(tc.App.Fig);
         end
 
+        function browseTabsShowWordsAndNamesAndKeepTheIds(tc)
+            % Headings are words; a subject's project and species show their
+            % names, the rows the table keeps (and Export gets) the ids and
+            % the database's column names; a column filter takes the name.
+            w = tc.Fx.makeWorld("gui-names", 0);
+            m = tc.mainParts();
+            tc.chooseTab("subjects");
+            tc.press(m.Clear);                  % re-query: the subject was added after the app opened
+            tbl = m.Tables.subjects;
+            T = tbl.Data;
+            vars = string(T.Properties.VariableNames);
+            words = reshape(string(tbl.ColumnName), 1, []);
+            tc.verifyEqual(words(ismember(vars, ["subject_id", "project_id", "species_code", ...
+                "date_of_birth"])), CarasLabDBApp.columnHeading("subjects", ...
+                vars(ismember(vars, ["subject_id", "project_id", "species_code", "date_of_birth"]))));
+            tc.verifyEqual(words(vars == "date_of_birth"), "Born");
+            r = find(string(T.subject_id) == w.SubjectId, 1);
+            tc.assertNotEmpty(r);
+            project = "mt project " + w.Key;
+            tc.verifyEqual(string(T.project_id(r)), project);
+            tc.verifyEqual(string(T.species_code(r)), string(tc.Fx.scalar( ...
+                "SELECT common_name || ' (' || code || ')' AS v FROM lab.species " + ...
+                "WHERE code = 'meriones_unguiculatus'")));
+            tc.verifyEqual(string(tbl.UserData.project_id(r)), w.ProjectId);
+            tc.verifyEqual(string(tbl.UserData.species_code(r)), "meriones_unguiculatus");
+
+            val = findall(m.Fig, "Type", "uieditfield", "Placeholder", "value");
+            val = val(1);
+            dds = findall(val.Parent, "Type", "uidropdown");
+            isMode = arrayfun(@(d) any(strcmp(d.Items, 'Exact')), dds);
+            tc.choose(dds(~isMode), "Project");
+            tc.verifyEqual(string(dds(~isMode).Value), "project_id");
+            for mode = ["Contains", "Exact"]
+                tc.type(val, "");               % so that typing it again is a change
+                tc.choose(dds(isMode), mode);
+                tc.type(val, project);
+                tc.verifyEqual(LabScratchDb.column(tbl.Data, "subject_id"), w.SubjectId, ...
+                    mode + " by the project's name");
+            end
+            tc.type(val, w.ProjectId);
+            tc.verifyEqual(LabScratchDb.column(tbl.Data, "subject_id"), w.SubjectId, "and by its id");
+            tc.verifyEmpty(TagGuiTests.alerts());
+
+            evalin("base", "clear subjects");
+            tc.addTeardown(@() evalin("base", "clear subjects"));
+            tc.addTeardown(@() TagGuiTests.closeWindows("Export to workspace"));
+            tc.withWindow("Export to workspace", @() TagGuiTests.key(m.Fig, "e", {'control'}, char(5)), ...
+                @(f, obs) local_export(f));
+            E = evalin("base", "subjects");
+            tc.verifyEqual(string(E.Properties.VariableNames), vars, "the database's column names");
+            tc.verifyEqual(string(E.project_id), w.ProjectId, "and the ids");
+
+            function local_export(f)
+                tc.pressOn(findall(f, "Type", "uibutton", "Text", "Export"));
+            end
+        end
+
         function subjectsTabShowsProjectBadges(tc)
             % Each project_id cell of the Subjects tab shows its project's
             % badge: an icon file holding exactly the text lab.project_badge
