@@ -214,7 +214,8 @@ schema.
   disabled and its tooltip says why and where it works: `CarasLabDBApp.rowAction`
   (database-free) is the one place, by the tab and never by the selection, and
   the shortcut still answers in an alert; on Assignments Retract… reads
-  Withdraw…. Every button says its shortcut in its tooltip. The
+  Withdraw…. What holds for the whole window is a notice row directly above the
+  tabs, which has no height while there is nothing to say. Every button says its shortcut in its tooltip. The
   foot of a window is: its own tools, Refresh, Shortcuts, Help, Close or
   Cancel, and at the far right the main button, in bold (where the main button
   belongs to a form, as Save in the variables editor, it stays beside its
@@ -294,15 +295,37 @@ schema.
   with it (`addLitter(Pups=)`), a recorded one's after its changes
   (`addLitterPups`; when the pups are refused the form stays open and says
   that the litter's changes are saved). Their date of birth, parents and
-  default species are the database's; their ids are assigned, never typed: `SUBJ-ID-` and four digits
-  (`CarasLabDBApp.pupIds`), counting on from the highest such id in the
-  database, never filling a gap, shown before anything is written and looked
-  up again at the save (when they are taken by then the rows get the free
-  ones and the user is asked to look; past 9999 is refused); the litter's own pup count is never
-  worked out from them. The rows of these tabs carry no tags or variables: the Tags
+  default species are the database's, and so are their ids (`CarasLabDB.nextPupIds`; the app holds no
+  rule about ids and puts none together): never typed, shown before anything
+  is written and looked up again at the save (when they are taken by then the
+  rows get the ones that are next now and the user is asked to look); the
+  litter's own pup count is never worked out from them. The rows of these tabs carry no tags or variables: the Tags
   field is not applied there (the status line says so), and Ctrl+T / Ctrl+L
   say why. The forms page (the server's `web/forms`, Colony tab) changes the
   same records; the dashboards show them.
+- **Where the colony is entered** (`lab.colony_entry`, the server's
+  `design_docs/master-log-sync.md`): while `CarasLabDB.getColonyEntry` is
+  `"master_log"` the database refuses what the lab's master log holds, and the
+  app says so before anyone types. Rules a change must keep:
+  `CarasLabDBApp.colonyOffers(enteredIn, action, what)` (database-free) is the
+  one list of what is not offered then, and follows the server's
+  `lab.fn_colony_entry_guard`; what it does not name is offered, the approved
+  numbers above all. `rowAction` asks it for the main window's buttons
+  (disabled, the reason in the tooltip; the shortcut gives it in an alert,
+  `pEnteredElsewhere`), the event editor for births and endpoints (not among
+  the types, not corrected), the retract dialog for them, the subject editor
+  for the four fields it shows disabled (a spec's `Editable` and `Why`), the
+  variables editor for five variables. A label above the tabs (Tag
+  `colony:notice`) says it once. It is read when the app opens, at Refresh
+  (Ctrl+R) and after a refusal, never on a timer, and an answer that cannot be
+  read closes nothing: the database decides. It is the same for every login,
+  the owner's too, who is not refused elsewhere. A write refused with
+  `CarasLabDB:colonyInMasterLog`, or a correction with
+  `CarasLabDB:entryWithdrawn`, is shown by `pTellRefusal`: one alert with the
+  database's sentence and hint (`CarasLabDBApp.refusalText`), never "Nothing
+  was saved: …", the form left open; a new write of anything on that list hands its
+  error to it first. A form entry (`observation`) that was withdrawn is not
+  opened for a correction: it stays withdrawn.
 - **Ask the database** (Ctrl+Shift+A, toolbar "Ask…", `showChatWindow`, window
   not modal, closed with the app): a language model answers questions with the
   read-only tools of the server's MCP server, through the MATLAB AI Agent SDK

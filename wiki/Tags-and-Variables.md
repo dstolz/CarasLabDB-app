@@ -33,6 +33,10 @@ in the list to see its value, then type the new value and press **Save**
 **Unset** (Delete) clears the value on this row, after asking. Tick **History**
 to see every value it ever had.
 
+A few variables cannot be set or cleared here
+[while the master log is in use](Colony-and-Protocols#while-the-master-log-is-in-use);
+the line below the boxes then says so.
+
 The type and the units of a variable are fixed when it is defined and shown
 beside the value.
 

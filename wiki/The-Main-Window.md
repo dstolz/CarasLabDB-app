@@ -7,6 +7,10 @@ Rest the pointer on a button to read what it does and its shortcut. A grey
 button does not apply on the tab you are on; its tooltip says why and where it
 works.
 
+A coloured line above the tabs says that colony records are entered in the lab's
+master log for now. The buttons for them are then grey: see
+[While the master log is in use](Colony-and-Protocols#while-the-master-log-is-in-use).
+
 ## Add
 
 Makes a new record, in the order of the tabs: **Add Project**, **Add Subject**,
@@ -36,7 +40,8 @@ Acts on the row you selected in the table. Without one it says
 **Integrity…** ([the report](Integrity-Report)) and **Ask…**
 ([questions in plain language](Ask-the-Database)).
 
-At the right end is what acts on the tab shown: **Refresh** reads it again,
+At the right end is what acts on the tab shown: **Refresh** reads it again (and
+where colony records are entered),
 **Export → WS** puts its table in the MATLAB workspace, and **Active only**
 shows current rows only.
 
