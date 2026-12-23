@@ -24,7 +24,7 @@ function saved = showFileDispositionDialog(obj, artifactId)
 %   the file's state, and the message is shown as it comes. SAVED is true
 %   when a disposition was written.
 %
-%   Opened from the Artifacts tab and from the integrity report (File…).
+%   Opened from the Artifacts tab and from the integrity report (File disposition…).
 %   To look for a missing file by its checksum and record where it moved,
 %   use Find files… in the integrity report (SHOWFINDFILEDIALOG).
 %
@@ -116,12 +116,13 @@ function saved = showFileDispositionDialog(obj, artifactId)
     foot.ColumnWidth = {'1x', 80, 100, 100};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "");
-    uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "disposition"));
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "disposition")), "help");
     uibutton(foot, "Text", "Cancel", "Tooltip", "Cancel: nothing is written (Esc)", ...
         "ButtonPushedFcn", @(~,~) uiresume(f));
-    uibutton(foot, "Text", "Save", "Tooltip", "Record what became of the file (Ctrl+S)", ...
-        "ButtonPushedFcn", @(~,~) onSave());
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Save", "FontWeight", "bold", ...
+        "Tooltip", "Record what became of the file (Ctrl+S)", ...
+        "ButtonPushedFcn", @(~,~) onSave()), "save");
 
     uiwait(f);
     if isvalid(f), delete(f); end

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a ticked box</title>
+  <rect x="2" y="2" width="12" height="12" rx="1.4" fill="none" stroke="#7A8591" stroke-width="1.6"/>
+  <path d="M4.8 8.2L7.2 10.6L11.4 5.6" fill="none" stroke="#2A9A57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

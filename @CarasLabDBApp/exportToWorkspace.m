@@ -86,14 +86,17 @@ function name = local_promptName(defName)
     ed = uieditfield(g, "text", "Value", char(defName), ...
         "ValueChangedFcn", @(~,~) onNameTyped());
 
-    brow = uigridlayout(g, [1 2]);
+    brow = uigridlayout(g, [1 3]);
     brow.Layout.Row = 2; brow.Layout.Column = [1 2];
-    brow.ColumnWidth = {'1x', '1x'};
+    brow.ColumnWidth = {76, '1x', '1x'};
     brow.Padding = [0 0 0 0];
+    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "export")), "help");
     uibutton(brow, "Text", "Cancel", "Tooltip", "Cancel (Esc)", ...
         "ButtonPushedFcn", @(~,~) onCancel());
-    okBtn = uibutton(brow, "Text", "Export", "Tooltip", "Export (Enter)", ...
-        "ButtonPushedFcn", @(~,~) onOk());
+    okBtn = CarasLabDBApp.withIcon(uibutton(brow, "Text", "Export", "FontWeight", "bold", ...
+        "Tooltip", "Export (Enter)", ...
+        "ButtonPushedFcn", @(~,~) onOk()), "export");
 
     uiwait(f);
     if isvalid(f), delete(f); end

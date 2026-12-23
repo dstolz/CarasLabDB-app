@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a gear</title>
+  <circle cx="8" cy="8" r="3.6" fill="none" stroke="#7A8591" stroke-width="2.4"/>
+  <path d="M8 1.4V3.2M8 12.8V14.6M1.4 8H3.2M12.8 8H14.6M3.3 3.3L4.6 4.6M11.4 11.4L12.7 12.7M12.7 3.3L11.4 4.6M4.6 11.4L3.3 12.7" fill="none" stroke="#7A8591" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

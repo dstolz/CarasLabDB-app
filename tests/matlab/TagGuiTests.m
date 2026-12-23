@@ -629,7 +629,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             % Variables, Retract, Husbandry and Integrity each have a toolbar
             % button, and Ctrl+? lists their shortcuts.
             m = tc.mainParts();
-            for txt = ["Variables…", "Retract…", "File…", "Locate file…", "Husbandry…", "Integrity…", ...
+            for txt = ["Variables…", "Retract…", "File disposition…", "Locate file…", "Husbandry…", "Integrity…", ...
                     "Add Project", "Copy / move files…", "Copy of…"]
                 tc.verifyNumElements(findall(m.Fig, "Type", "uibutton", "Text", txt), 1, txt);
             end
@@ -640,6 +640,57 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 tc.verifySubstring(a.Message, shortcut);
             end
             tc.dismissAlertDialog(m.Fig);
+        end
+
+        function actionsAreGroupedInNamedRows(tc)
+            % The main window's actions in three rows, each with its name in
+            % front: adding (in the order of the tabs), the selected row
+            % (Retract last), and the tools with what acts on the tab shown.
+            % Every button has an icon and a tooltip that says its shortcut.
+            fig = tc.App.Fig;
+            tc.verifyEqual(tc.actionRow("actions:add"), ["Add", "Add Project", "Add Subject", ...
+                "Add Session", "Add Event", "Add colony record…", "Husbandry…", "Help"]);
+            tc.verifyEqual(tc.actionRow("actions:row"), ["Selected row", "Edit / Supersede", "Tags…", ...
+                "Variables…", "Its file", "Locate file…", "Copy of…", "File disposition…", "Retract…"]);
+            tc.verifyEqual(tc.actionRow("actions:tools"), ["Tools", "Copy / move files…", ...
+                "Scan directories…", "Integrity…", "Ask…", "This tab", "Refresh", "Export → WS", ...
+                "Active only"]);
+            for b = reshape(findall(fig, "Type", "uibutton"), 1, [])
+                tc.verifyNotEmpty(b.Icon, string(b.Text) + " has an icon");
+                tc.verifyMatches(string(b.Tooltip), "\((Ctrl\+.+|Enter|Esc)\)", ...
+                    string(b.Text) + " says its shortcut");
+            end
+        end
+
+        function actionsThatDoNotApplyOnATabAreDisabled(tc)
+            % By the tab, never by the selection, and the tooltip says why
+            % (CarasLabDBApp.rowAction; the shortcuts still answer in an alert).
+            btn = @(txt) findall(tc.App.Fig, "Type", "uibutton", "Text", txt);
+            on = @(txt) logical(btn(txt).Enable);
+            fileActions = ["Locate file…", "Copy of…", "File disposition…"];
+            tc.chooseTab("subjects");
+            tc.verifyTrue(on("Edit / Supersede") && on("Tags…") && on("Variables…"));
+            tc.verifyFalse(on("Retract…"));
+            tc.verifySubstring(string(btn("Retract…").Tooltip), "Only events and artifacts are retracted");
+            for txt = fileActions
+                tc.verifyFalse(on(txt), txt + " on Subjects");
+                tc.verifySubstring(string(btn(txt).Tooltip), "Artifacts tab");
+            end
+            tc.chooseTab("artifacts");
+            tc.verifyFalse(on("Edit / Supersede"), "an artifact is not edited");
+            tc.verifyTrue(on("Tags…") && on("Retract…"));
+            for txt = fileActions
+                tc.verifyTrue(on(txt), txt + " on Artifacts");
+            end
+            tc.chooseTab("assignments");
+            tc.verifyTrue(on("Withdraw…"), "an assignment is withdrawn");
+            tc.verifyEmpty(btn("Retract…"));
+            tc.verifyFalse(on("Tags…"));
+            tc.chooseTab("sql");
+            for txt = ["Edit / Supersede", "Tags…", "Variables…", fileActions, "Retract…"]
+                tc.verifyFalse(on(txt), txt + " on Custom SQL");
+            end
+            tc.verifyTrue(on("Add colony record…") && on("Export → WS"));
         end
 
         function fileDispositionNeedsASelectedArtifact(tc)
@@ -721,15 +772,15 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         end
 
         function integrityReportOffersTheFileActions(tc)
-            % The integrity report has File… (Ctrl+Shift+F) and Find files…
-            % (Ctrl+F). File… needs a finding about a file; Ctrl+F on such
+            % The integrity report has File disposition… (Ctrl+Shift+F) and Find files…
+            % (Ctrl+F). File disposition… needs a finding about a file; Ctrl+F on such
             % a finding looks for that one file.
             w = tc.Fx.makeWorld("gui-report", 1);
             aid = w.ArtifactIds(1);         % never verified: a finding about its file
             A = tc.Fx.Db.getArtifacts(ArtifactId=aid);
             rel = string(A.relative_path(1));
             rep = tc.openReport();
-            for txt = ["File…", "Find files…", "Refresh"]
+            for txt = ["File disposition…", "Find files…", "Refresh"]
                 tc.verifyNumElements(findall(rep, "Type", "uibutton", "Text", txt), 1, txt);
             end
             list = findall(rep, "Type", "uitable");
@@ -2850,6 +2901,17 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                     "protocols", "assignments", "usage", "pairs", "litters"]
                 m.Tables.(key) = findall(findall(f, "Type", "uitab", "Tag", key), "Type", "uitable");
             end
+        end
+
+        function texts = actionRow(tc, tag)
+            %ACTIONROW The texts of one row of the main window's actions, from the left ("" left out).
+            g = findall(tc.App.Fig, "Type", "uigridlayout", "Tag", tag);
+            tc.assertNumElements(g, 1, tag);
+            kids = g.Children;
+            kids = kids(arrayfun(@(k) isprop(k, "Text"), kids));
+            [~, order] = sort(arrayfun(@(k) k.Layout.Column(1), kids));
+            texts = reshape(arrayfun(@(k) string(k.Text), kids(order)), 1, []);
+            texts = texts(strlength(texts) > 0);
         end
 
         function rep = openReport(tc)

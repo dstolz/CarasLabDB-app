@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>an arrow leaving a box</title>
+  <path d="M7 3H2.6V13.4H13V9" fill="none" stroke="#7A8591" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M7.6 8.4L14 2M9.8 1.8H14.2V6.2" fill="none" stroke="#3B82C4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

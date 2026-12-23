@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a folder with a green plus (grey, so that it is not taken for Add Project)</title>
+  <path d="M1 3.5C1 2.9 1.4 2.5 2 2.5H5.6L7.2 4.2H13C13.6 4.2 14 4.6 14 5.2V8.4H9.6V8.4L8.4 9.6V12.5H2C1.4 12.5 1 12.1 1 11.5Z" fill="#7A8591"/>
+  <path d="M12.5 9.7V15.3M9.7 12.5H15.3" fill="none" stroke="#2A9A57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

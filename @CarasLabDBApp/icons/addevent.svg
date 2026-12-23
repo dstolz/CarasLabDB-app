@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a flag on a pole with a green plus</title>
+  <path d="M3 1.5V14.5" fill="none" stroke="#8B6BC8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M3.6 2H12.6L10.4 5L12.6 8.2H3.6Z" fill="#8B6BC8"/>
+  <path d="M12.5 9.7V15.3M9.7 12.5H15.3" fill="none" stroke="#2A9A57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

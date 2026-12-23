@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a question mark in a circle</title>
+  <circle cx="8" cy="8" r="6.6" fill="none" stroke="#3B82C4" stroke-width="1.5"/>
+  <path d="M5.9 6.2C5.9 4.8 6.8 4.1 8 4.1C9.2 4.1 10.1 4.9 10.1 6C10.1 7.5 8 7.6 8 9.3" fill="none" stroke="#3B82C4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="8" cy="11.8" r="1" fill="#3B82C4"/>
+</svg>

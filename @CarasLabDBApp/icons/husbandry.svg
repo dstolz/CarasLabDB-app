@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a balance with two pans</title>
+  <path d="M8 2V13.6M4.6 14H11.4M2.8 3.8H13.2" fill="none" stroke="#3B82C4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M3 4L1.2 8.6M3 4L4.8 8.6M13 4L11.2 8.6M13 4L14.8 8.6" fill="none" stroke="#3B82C4" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0.6 8.6H5.4C5.2 10.2 4.3 11 3 11C1.7 11 0.8 10.2 0.6 8.6Z" fill="#3B82C4"/>
+  <path d="M10.6 8.6H15.4C15.2 10.2 14.3 11 13 11C11.7 11 10.8 10.2 10.6 8.6Z" fill="#3B82C4"/>
+</svg>

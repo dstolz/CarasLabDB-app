@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a file under a magnifying glass</title>
+  <path d="M3 1.5H8.5L11.5 4.5V7M3 1.5V14.5H7" fill="none" stroke="#7A8591" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="9.6" cy="10" r="2.9" fill="none" stroke="#3B82C4" stroke-width="1.8"/>
+  <path d="M11.774999999999999 12.175L14.374999999999998 14.775" fill="none" stroke="#3B82C4" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

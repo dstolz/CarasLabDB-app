@@ -59,13 +59,17 @@ function db = loginDialog(obj)
             "are recorded under this person. Leave it blank to be recognised " + ...
             "by your database login.");
 
-    btnRow = uigridlayout(g, [1 2]);
+    btnRow = uigridlayout(g, [1 3]);
     btnRow.Layout.Row = 7;
     btnRow.Layout.Column = [1 2];
-    btnRow.ColumnWidth = {'1x', '1x'};
+    btnRow.ColumnWidth = {80, '1x', '1x'};
     btnRow.Padding = [0 0 0 0];
-    uibutton(btnRow, "Text", "Cancel", "ButtonPushedFcn", @(~,~) onCancel());
-    uibutton(btnRow, "Text", "Connect", "ButtonPushedFcn", @(~,~) onConnect());
+    CarasLabDBApp.withIcon(uibutton(btnRow, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "login")), "help");
+    uibutton(btnRow, "Text", "Cancel", "Tooltip", "Cancel (Esc)", ...
+        "ButtonPushedFcn", @(~,~) onCancel());
+    CarasLabDBApp.withIcon(uibutton(btnRow, "Text", "Connect", "FontWeight", "bold", "Tooltip", "Connect (Enter)", ...
+        "ButtonPushedFcn", @(~,~) onConnect()), "connect");
 
     if strlength(passWarning) > 0
         uialert(f, passWarning, "Password not masked", "Icon", "warning");
