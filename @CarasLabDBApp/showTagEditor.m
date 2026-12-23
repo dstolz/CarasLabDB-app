@@ -72,6 +72,7 @@ function showTagEditor(obj, kind, entityId)
     f = uifigure("Name", "Tags · " + kind + " " + entityId, ...
         "Position", local_center(780, 440), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
     g = uigridlayout(f, [5 1]);
     g.RowHeight = {22, '1x', 30, 22, 30};
     g.ColumnWidth = {'1x'};
@@ -114,7 +115,7 @@ function showTagEditor(obj, kind, entityId)
         "Tooltip", "Remove the tag selected in the list (Delete)", ...
         "ButtonPushedFcn", @(~,~) onRemove()), "remove");
 
-    hint = uilabel(g, "Text", "", "FontColor", [0.35 0.35 0.35]);
+    hint = uilabel(g, "Text", "", "FontColor", look.Hint);
 
     foot = uigridlayout(g, [1 5]);
     foot.ColumnWidth = {'1x', 92, 98, 74, 90};

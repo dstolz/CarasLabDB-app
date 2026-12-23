@@ -37,7 +37,6 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
 
     db = obj.Db;
     nMarked = 0;
-    GREY = [0.35 0.35 0.35];
     roots = db.getStorageRoots();
     rootIds = reshape(double(roots.root_id), [], 1);
     rootNames = local_text(roots.name);
@@ -53,6 +52,8 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
 
     f = uifigure("Name", "Copies of a file", "Position", local_center(1000, 600), ...
         "WindowStyle", "modal", "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    GREY = look.Hint;
     g = uigridlayout(f, [8 1]);
     g.RowHeight = {22, 60, 20, '1x', 26, 26, 26, 30};
     g.ColumnWidth = {'1x'};

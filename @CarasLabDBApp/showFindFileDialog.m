@@ -117,12 +117,13 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
     rootNames = local_text(roots.name);
     targets = local_noTargets();
     rows = local_emptyRows();
-    GREY = [0.35 0.35 0.35];
 
     % ---- window -------------------------------------------------------------
     f = uifigure("Name", "Find missing files", ...
         "Position", local_center(1180, 680), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    GREY = look.Hint;
     g = uigridlayout(f, [8 1]);
     g.RowHeight = {22, 20, 90, 40, '1x', 26, 26, 30};
     g.ColumnWidth = {'1x'};
@@ -376,13 +377,13 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
             warn = find(ismember([rows.Kind], ["possible", "gone", "incomplete", "stale"]) & ~[rows.Done]);
             done = find([rows.Done]);
             if ~isempty(found)
-                addStyle(tbl, uistyle("BackgroundColor", [0.85 0.95 0.85]), "row", found);
+                addStyle(tbl, uistyle("BackgroundColor", look.OkRow), "row", found);
             end
             if ~isempty(warn)
-                addStyle(tbl, uistyle("BackgroundColor", [1.00 0.95 0.75]), "row", warn);
+                addStyle(tbl, uistyle("BackgroundColor", look.WarnRow), "row", warn);
             end
             if ~isempty(done)
-                addStyle(tbl, uistyle("FontColor", [0.45 0.45 0.45]), "row", done);
+                addStyle(tbl, uistyle("FontColor", look.DoneRow), "row", done);
             end
         catch
             % Colouring is a convenience; the Result column says the same.

@@ -111,12 +111,13 @@ function nDone = showFileTransferDialog(obj)
     if ~ismember(P.Mode, ["copy", "move"])
         P.Mode = "copy";
     end
-    GREY = [0.35 0.35 0.35];
 
     % ---- window -------------------------------------------------------------
     f = uifigure("Name", "Copy or move files", ...
         "Position", local_geometry(P.Geometry, 1220, 840), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e), "CloseRequestFcn", @(~,~) onClose());
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    GREY = look.Hint;
     g = uigridlayout(f, [7 1]);
     g.RowHeight = {20, 160, 34, '1x', 160, 96, 30};
     g.ColumnWidth = {'1x'};
@@ -245,12 +246,12 @@ function nDone = showFileTransferDialog(obj)
     pg.Padding = [8 6 8 6];
     pg.RowSpacing = 4;
     progBar = uigridlayout(pg, [1 2], "Padding", [0 0 0 0], "ColumnSpacing", 0, ...
-        "BackgroundColor", [0.88 0.88 0.88]);
+        "BackgroundColor", look.Track);
     progBar.ColumnWidth = {'1x', '1000x'};
     local_at(progBar, 1, 1);
-    barFill = uipanel(progBar, "BackgroundColor", [0.30 0.62 0.36], "BorderType", "none");
+    barFill = uipanel(progBar, "BackgroundColor", look.Fill, "BorderType", "none");
     local_at(barFill, 1, 1);
-    barRest = uipanel(progBar, "BackgroundColor", [0.88 0.88 0.88], "BorderType", "none");
+    barRest = uipanel(progBar, "BackgroundColor", look.Track, "BorderType", "none");
     local_at(barRest, 1, 2);
     stopBtn = CarasLabDBApp.withIcon(uibutton(pg, "Text", "Stop", "Tag", "stop", "Enable", "off", ...
         "Tooltip", "Stop after undoing the file being worked on (Esc)", ...
@@ -470,14 +471,14 @@ function nDone = showFileTransferDialog(obj)
             grey = find([files.Done] | ~arrayfun(@(x) local_takeable(x, unregCb.Value), files));
             warn = find([files.Problem] ~= "" & ~[files.Done]);
             if ~isempty(grey)
-                addStyle(tbl, uistyle("FontColor", [0.45 0.45 0.45]), "row", grey);
+                addStyle(tbl, uistyle("FontColor", look.DoneRow), "row", grey);
             end
             if ~isempty(warn)
-                addStyle(tbl, uistyle("BackgroundColor", [1.00 0.95 0.75]), "row", warn);
+                addStyle(tbl, uistyle("BackgroundColor", look.WarnRow), "row", warn);
             end
             ok = find([files.Done] & startsWith([files.Status], ["Copied", "Moved"]));
             if ~isempty(ok)
-                addStyle(tbl, uistyle("BackgroundColor", [0.85 0.95 0.85]), "row", ok);
+                addStyle(tbl, uistyle("BackgroundColor", look.OkRow), "row", ok);
             end
         catch
             % Colouring is a convenience; the Status column says the same.

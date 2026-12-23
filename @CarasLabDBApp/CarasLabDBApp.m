@@ -114,7 +114,7 @@ classdef CarasLabDBApp < handle
         db = loginDialog(obj)
         loadPrefs(obj)
         savePrefs(obj)
-        w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
+        w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText, refs)
         readFcn = pPupsSection(obj, parent)
     end
 
@@ -124,6 +124,11 @@ classdef CarasLabDBApp < handle
 
     methods (Static)
         specs = eventFieldSpecs(eventType)
+        h = columnHeading(tabKey, column)
+        kind = referenceColumn(tabKey, column)
+        T = displayRows(T, tabKey, names)
+        s = kindWord(kind, withId)
+        c = themeColors(where)
         showShortcutHelp(fig, context)
         rows = shortcutRows(lines, always)
         f = iconFile(name)
@@ -290,7 +295,7 @@ classdef CarasLabDBApp < handle
                 "SubjectCols", "subject_id", "OrderBy", "occurred_at DESC", "Entity", "event");
 
             defs(end+1) = struct( ...
-                "Key", "artifacts", "Title", "Artifacts", ...
+                "Key", "artifacts", "Title", "Files", ...
                 "Table", "artifact_version", "ActiveTable", "artifact_active", "Source", "", ...
                 "Columns", ["artifact_id","produced_by_event_id","storage_root_id", ...
                             "relative_path","checksum","checksum_algo","size_bytes", ...
@@ -415,6 +420,54 @@ classdef CarasLabDBApp < handle
                 try
                     rmdir(d, "s");
                 catch
+                end
+            end
+        end
+
+        function names = pReferenceNames(obj, tabKey, columns)
+            %PREFERENCENAMES The names of the records the COLUMNS of tab TABKEY refer to.
+            %   One read per kind of record among them (CarasLabDBApp.referenceColumn),
+            %   never one per row. NAMES is what CarasLabDBApp.displayRows takes;
+            %   a kind that cannot be read has no field, and its ids are shown.
+            names = struct();
+            kinds = strings(1, 0);
+            for col = reshape(string(columns), 1, [])
+                kinds(end+1) = CarasLabDBApp.referenceColumn(tabKey, col); %#ok<AGROW>
+            end
+            for kind = unique(kinds(strlength(kinds) > 0))
+                try
+                    switch kind
+                        case "project"
+                            R = obj.Db.getProjects();
+                            ids = string(R.project_id);
+                            text = string(R.name);
+                        case "species"
+                            R = obj.Db.getSpecies();
+                            ids = string(R.code);
+                            text = string(R.common_name) + " (" + ids + ")";
+                        case "root"
+                            R = obj.Db.getStorageRoots();
+                            ids = string(R.root_id);
+                            text = string(R.name);
+                        case "person"
+                            R = obj.Db.getPersons();
+                            ids = string(R.person_id);
+                            text = string(R.full_name);
+                            % two people of one name are told apart by their id
+                            [~, ~, k] = unique(text);
+                            many = accumarray(k(:), 1) > 1;
+                            text(many(k)) = text(many(k)) + " (" + ids(many(k)) + ")";
+                        case "session"
+                            R = obj.Db.getSessions();
+                            ids = string(R.session_id);
+                            text = string(R.label);
+                    end
+                    ids = reshape(ids, [], 1);
+                    text = reshape(text, [], 1);
+                    keep = ~ismissing(ids) & ~ismissing(text);
+                    names.(char(kind)) = struct("Id", ids(keep), "Name", text(keep));
+                catch
+                    % a name is a convenience: the column then shows its ids
                 end
             end
         end
@@ -1025,11 +1078,13 @@ classdef CarasLabDBApp < handle
                 % the browse filters exactly as they are.
                 return
             end
+            % The words shown are the headings; the value is the column's name.
             items = ["(none)", d.Columns];
+            words = ["(none)", CarasLabDBApp.columnHeading(d.Key, d.Columns)];
             for i = 1:obj.NumFilterRows
                 w = obj.UI.Filter(i);
                 prev = string(w.Col.Value);
-                w.Col.Items = cellstr(items);
+                set(w.Col, "Items", cellstr(words), "ItemsData", cellstr(items));
                 if ismember(prev, items)
                     w.Col.Value = char(prev);
                 else

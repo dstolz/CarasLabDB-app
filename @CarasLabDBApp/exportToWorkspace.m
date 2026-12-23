@@ -3,7 +3,9 @@ function exportToWorkspace(obj)
 %
 %   Prompts for a variable name (validated with matlab.lang.makeValidName) and
 %   assigns the currently displayed table into the base workspace so the user
-%   can analyze the filtered result in MATLAB. Only the Export button (or
+%   can analyze the filtered result in MATLAB. What is exported is the
+%   rows as read, with the database's column names and the ids, not the
+%   headings and names the table shows. Only the Export button (or
 %   Enter on it) exports; an existing variable of that name is replaced only
 %   after confirmation; and when the tab's query was cut off at the row limit
 %   the status line and an alert say that the export is incomplete.
@@ -16,7 +18,7 @@ function exportToWorkspace(obj)
         T = obj.UI.SqlResults.Data;
         defName = "sql_result";
     else
-        T = obj.UI.Tables.(key).Data;
+        T = obj.UI.Tables.(key).UserData;      % as read: ids and column names
         defName = key;
         % applyFilters records whether this tab's query hit the row limit.
         capped = isfield(obj.Capped, char(key)) && logical(obj.Capped.(char(key)));

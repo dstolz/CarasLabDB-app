@@ -101,6 +101,7 @@ function showChatWindow(obj)
         "KeyPressFcn", @(~,e) onKey(e), ...
         "CloseRequestFcn", @(~,~) onClose(), ...
         "DeleteFcn", @(~,~) disconnect());
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
     g = uigridlayout(f, [4 1]);
     g.RowHeight = {40, '1x', 30, 30};
     g.ColumnWidth = {'1x'};
@@ -108,7 +109,7 @@ function showChatWindow(obj)
     g.RowSpacing = 6;
 
     statusLbl = uilabel(g, "Text", "Starting…", "WordWrap", "on", ...
-        "FontColor", [0.25 0.25 0.25]);
+        "FontColor", look.Note);
 
     body = uigridlayout(g, [1 2]);
     body.ColumnWidth = {'1.3x', '1x'};
@@ -149,7 +150,7 @@ function showChatWindow(obj)
     foot.ColumnSpacing = 6;
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "Answers come from a language model: check every value " + ...
-        "against the results.", "FontColor", [0.35 0.35 0.35]);
+        "against the results.", "FontColor", look.Hint);
     newBtn = CarasLabDBApp.withIcon(uibutton(foot, "Text", "New conversation", ...
         "Tooltip", "Start again: the model forgets the questions so far (Ctrl+N)", ...
         "ButtonPushedFcn", @(~,~) onNew()), "new");
@@ -611,9 +612,9 @@ function showChatWindow(obj)
             askField.Enable = local_onOff(ready);
             askBtn.Enable = local_onOff(ready);
             if ~ready
-                statusLbl.FontColor = [0.65 0.1 0.1];
+                statusLbl.FontColor = look.Error;
             else
-                statusLbl.FontColor = [0.25 0.25 0.25];
+                statusLbl.FontColor = look.Note;
             end
         end
     end
