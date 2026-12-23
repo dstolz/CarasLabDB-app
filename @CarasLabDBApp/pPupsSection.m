@@ -6,9 +6,8 @@ function readFcn = pPupsSection(obj, parent)
 %   their project and species, and a table with one row per pup, for its sex
 %   and birth weight.
 %
-%   The subject ids are assigned, not typed: SUBJ-ID- and four digits,
-%   counting on from the highest such id in the database
-%   (CarasLabDBApp.pupIds). They are shown before anything is written and
+%   The subject ids are assigned, not typed, and the database says which
+%   come next (CarasLabDB.nextPupIds). They are shown before anything is written and
 %   looked up again when the form is saved: if others were registered
 %   meanwhile the rows get the ids that are free now, and the user is asked
 %   to look at them. An id is never given twice (the database refuses it).
@@ -26,7 +25,7 @@ function readFcn = pPupsSection(obj, parent)
 %   (lab.fn_add_litter_pups).
 %
 %   See also CARASLABDBAPP/SHOWCOLONYEDITOR, CARASLABDBAPP/PFORMDIALOG,
-%   CARASLABDBAPP/PUPIDS, CARASLABDB/ADDLITTER, CARASLABDB/ADDLITTERPUPS.
+%   CARASLABDB/NEXTPUPIDS, CARASLABDB/ADDLITTER, CARASLABDB/ADDLITTERPUPS.
 
     arguments
         obj (1,1) CarasLabDBApp
@@ -125,16 +124,14 @@ function readFcn = pPupsSection(obj, parent)
     end
 
     function [ids, problem] = nextIds(n)
-        %NEXTIDS The next N ids after the highest SUBJ-ID-0123 in the database now.
+        %NEXTIDS The N ids the database gives the next pups, now; it reserves none.
+        problem = "";
         try
-            T = obj.Db.runQuery("SELECT coalesce(max(right(subject_id, 4)::int), 0) AS highest FROM " + ...
-                obj.pQualify("subject") + " WHERE subject_id ~ '^SUBJ-ID-[0-9]{4}$'");
+            ids = obj.Db.nextPupIds(n);
         catch err
             ids = strings(0, 1);
-            problem = "The subject ids in use could not be read: " + string(err.message);
-            return
+            problem = "The next subject ids could not be read: " + string(err.message);
         end
-        [ids, problem] = CarasLabDBApp.pupIds(double(T.highest(1)), n);
     end
 
     function [pups, problem] = read()

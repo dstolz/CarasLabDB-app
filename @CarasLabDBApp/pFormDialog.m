@@ -7,7 +7,8 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
 %
 %   out = CarasLabDBApp.pFormDialog(titleText, specs, headerText) also shows
 %   HEADERTEXT in bold above the fields; the editors use it to name the row
-%   being edited.
+%   being edited. What follows a line break in it is a note, shown below it
+%   (why some fields are disabled).
 %
 %   out = CarasLabDBApp.pFormDialog(titleText, specs, headerText, acceptFcn)
 %   calls ACCEPTED = ACCEPTFCN(values, formFig) when the user presses OK and
@@ -41,6 +42,7 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
 %       Choices  - items for Type=="enum" (else ignored)
 %       Value    - initial value (string/double/logical/datetime; may be missing)
 %       Editable - optional logical (default true)
+%       Why      - optional: why the field is not editable, its tooltip
 %       Placeholder - optional hint shown in an empty "text" field
 %       ChoiceIcons - optional, for Type=="enum": an image file per choice
 %                  (in Choices' order; "" for none), shown beside it
@@ -78,16 +80,22 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
     n = numel(specs);
     hasTextarea = any(string({specs.Type}) == "textarea");
     hasHeader = strlength(headerText) > 0;
+    headerLines = splitlines(headerText);
+    noteText = strjoin(headerLines(2:end), " ");
+    hasNote = strlength(noteText) > 0;
 
     hasExtra = ~isempty(extraFcn);
     readExtra = [];
 
-    figH = min(720, 96 + n * 40 + 30 * double(hasHeader) + extraHeight);
+    figH = min(720, 96 + n * 40 + 30 * double(hasHeader) + 40 * double(hasNote) + extraHeight);
     f = uifigure("Name", titleText, ...
         "Position", local_center(560, figH), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKeyPress(e));
-    % Children fill the grid in creation order: [header,] fields, buttons.
-    if hasHeader
+    % Children fill the grid in creation order: [header, [note,]] fields, buttons.
+    if hasHeader && hasNote
+        outer = uigridlayout(f, [4 1]);
+        outer.RowHeight = {22, 34, '1x', 44};
+    elseif hasHeader
         outer = uigridlayout(f, [3 1]);
         outer.RowHeight = {22, '1x', 44};
     else
@@ -99,8 +107,12 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
     if hasHeader
         % Names the row being edited, so a correction cannot be made to a
         % row other than the one the user believes is open.
-        uilabel(outer, "Text", char(headerText), "FontWeight", "bold", ...
-            "Tooltip", char(headerText));
+        uilabel(outer, "Text", char(headerLines(1)), "FontWeight", "bold", ...
+            "Tooltip", char(headerLines(1)));
+        if hasNote
+            uilabel(outer, "Text", char(noteText), "WordWrap", "on", "Tag", "form:note", ...
+                "VerticalAlignment", "top");
+        end
     end
 
     panel = uipanel(outer, "BorderType", "none", "Scrollable", "on");
@@ -122,6 +134,9 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
         widgets{i} = local_makeWidget(gg, s);
         if ~editable
             local_setEnable(widgets{i}, "off");
+            if isfield(s, "Why") && strlength(string(s.Why)) > 0
+                local_setTooltip(widgets{i}, char(s.Why));
+            end
         end
     end
 
@@ -383,6 +398,19 @@ function local_setEnable(w, state)
     for i = 1:numel(kids)
         if isprop(kids(i), "Enable")
             kids(i).Enable = state;
+        end
+    end
+end
+
+function local_setTooltip(w, text)
+    %LOCAL_SETTOOLTIP Give a widget, or each part of a composite one, a tooltip.
+    parts = {w};
+    if ~isprop(w, "Enable")
+        parts = num2cell(reshape(w.Children, 1, []));
+    end
+    for i = 1:numel(parts)
+        if isprop(parts{i}, "Tooltip")
+            parts{i}.Tooltip = text;
         end
     end
 end
