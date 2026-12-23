@@ -114,6 +114,8 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             setappdata(groot, "TagGuiTests_confirmHook", []);
             setappdata(groot, "TagGuiTests_progressHook", []);
             setappdata(groot, "TagGuiTests_progressDialogs", {});
+            setappdata(groot, "TagGuiTests_web", []);
+            setappdata(groot, "TagGuiTests_webStat", []);
             % A window that nothing answers (a modal dialog the test did not
             % expect) would otherwise block the whole run.
             watchdog = timer("StartDelay", TagGuiTests.TimeLimit, ...
@@ -649,7 +651,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             % Every button has an icon and a tooltip that says its shortcut.
             fig = tc.App.Fig;
             tc.verifyEqual(tc.actionRow("actions:add"), ["Add", "Add Project", "Add Subject", ...
-                "Add Session", "Add Event", "Add colony record…", "Husbandry…", "Help"]);
+                "Add Session", "Add Event", "Add colony record…", "Husbandry…", "Shortcuts", "Help"]);
             tc.verifyEqual(tc.actionRow("actions:row"), ["Selected row", "Edit / Supersede", "Tags…", ...
                 "Variables…", "Its file", "Locate file…", "Copy of…", "File disposition…", "Retract…"]);
             tc.verifyEqual(tc.actionRow("actions:tools"), ["Tools", "Copy / move files…", ...
@@ -657,9 +659,54 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 "Active only"]);
             for b = reshape(findall(fig, "Type", "uibutton"), 1, [])
                 tc.verifyNotEmpty(b.Icon, string(b.Text) + " has an icon");
-                tc.verifyMatches(string(b.Tooltip), "\((Ctrl\+.+|Enter|Esc)\)", ...
+                tc.verifyMatches(string(b.Tooltip), "\((Ctrl\+.+|Enter|Esc|F1)\)", ...
                     string(b.Text) + " says its shortcut");
             end
+        end
+
+        function helpOpensThePageOfTheWindow(tc)
+            % Help and F1 hand the browser the page of the window shown (the
+            % alertSpy's web stands in for the browser: none opens here). A
+            % browser that does not open, and help switched off, are said.
+            tc.Fx.makeWorld("gui-help", 0);         % an animal for the husbandry sheet
+            m = tc.mainParts();
+            opened = @() reshape(string(getappdata(groot, "TagGuiTests_web")), 1, []);
+            help = findall(m.Fig, "Type", "uibutton", "Text", "Help");
+            tc.assertNumElements(help, 1);
+            tc.chooseTab("subjects");
+            tc.press(help);
+            tc.verifyEqual(opened(), CarasLabDBApp.helpUrl("app.main"));
+            tc.verifyTrue(startsWith(opened(), CarasLabDBApp.HelpBase + "/"));
+            tc.verifySubstring(string(m.Status.Text), "Opened the help page");
+            tc.chooseTab("litters");
+            TagGuiTests.key(m.Fig, "f1", {});
+            tc.chooseTab("sql");
+            TagGuiTests.key(m.Fig, "f1", {});
+            tc.verifyEqual(opened(), [CarasLabDBApp.helpUrl("app.main"), ...
+                CarasLabDBApp.helpUrl("app.colony"), CarasLabDBApp.helpUrl("app.sql")]);
+            tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, ~) TagGuiTests.key(f, "f1", {}));
+            pages = opened();
+            tc.verifyEqual(pages(end), CarasLabDBApp.helpUrl("app.husbandry"), "a dialog opens its own page");
+            tc.verifyEmpty(TagGuiTests.alerts());
+
+            setappdata(groot, "TagGuiTests_webStat", 1);
+            TagGuiTests.key(m.Fig, "f1", {});
+            a = TagGuiTests.alerts();
+            tc.assertNumElements(a, 1);
+            tc.verifySubstring(a.Message, "could not be opened");
+            tc.verifySubstring(a.Message, CarasLabDBApp.helpUrl("app.sql"));
+            tc.dismissAlertDialog(m.Fig);
+
+            CarasLabDBApp.helpSettings(Enabled=false);
+            tc.addTeardown(@() CarasLabDBApp.helpSettings(Enabled=true));
+            n = numel(opened());
+            TagGuiTests.key(m.Fig, "f1", {});
+            tc.verifyNumElements(opened(), n, "nothing is opened while help is switched off");
+            a = TagGuiTests.alerts();
+            tc.assertNumElements(a, 2);
+            tc.verifySubstring(a(2).Message, "switched off");
+            tc.dismissAlertDialog(m.Fig);
         end
 
         function actionsThatDoNotApplyOnATabAreDisabled(tc)
@@ -3156,6 +3203,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("Add litter");
             TagGuiTests.closeWindows("Edit litter");
             TagGuiTests.closeWindows("Approved numbers");
+            TagGuiTests.closeWindows("Daily husbandry");
             setappdata(groot, "TagGuiTests_confirmAnswer", []);
             if ~isempty(tc.App) && isvalid(tc.App)
                 delete(tc.App);

@@ -19,7 +19,7 @@ function db = loginDialog(obj)
     c = obj.Prefs.Connection;
 
     f = uifigure("Name", "Connect to CarasLabDB", ...
-        "Position", local_center(420, 320), "WindowStyle", "modal", "Resize", "off", ...
+        "Position", local_center(470, 320), "WindowStyle", "modal", "Resize", "off", ...
         "KeyPressFcn", @(~,e) onKeyPress(e));
     g = uigridlayout(f, [7 2]);
     g.RowHeight = repmat({30}, 1, 7);
@@ -59,13 +59,16 @@ function db = loginDialog(obj)
             "are recorded under this person. Leave it blank to be recognised " + ...
             "by your database login.");
 
-    btnRow = uigridlayout(g, [1 3]);
+    btnRow = uigridlayout(g, [1 4]);
     btnRow.Layout.Row = 7;
     btnRow.Layout.Column = [1 2];
-    btnRow.ColumnWidth = {80, '1x', '1x'};
+    btnRow.ColumnWidth = {98, 74, '1x', '1x'};
     btnRow.Padding = [0 0 0 0];
-    CarasLabDBApp.withIcon(uibutton(btnRow, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "login")), "help");
+    CarasLabDBApp.withIcon(uibutton(btnRow, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "login")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(btnRow, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.login", f)), "help");
     uibutton(btnRow, "Text", "Cancel", "Tooltip", "Cancel (Esc)", ...
         "ButtonPushedFcn", @(~,~) onCancel());
     CarasLabDBApp.withIcon(uibutton(btnRow, "Text", "Connect", "FontWeight", "bold", "Tooltip", "Connect (Enter)", ...
@@ -91,6 +94,8 @@ function db = loginDialog(obj)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "login");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.login", f);
         elseif key == "return"
             onConnect();
         elseif key == "escape"

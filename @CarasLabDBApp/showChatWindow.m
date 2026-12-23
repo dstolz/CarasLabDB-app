@@ -94,7 +94,7 @@ function showChatWindow(obj)
     % ---- window -------------------------------------------------------------
     pos = s0.Geometry;
     if isempty(pos) || numel(pos) ~= 4
-        pos = local_center(1100, 680);
+        pos = local_center(1190, 680);
     end
     f = uifigure("Name", TITLE + " (read-only)", "Tag", WINDOW_TAG, ...
         "Position", reshape(double(pos), 1, 4), ...
@@ -144,8 +144,8 @@ function showChatWindow(obj)
         "Tooltip", "Stop the question being answered (Esc)", ...
         "ButtonPushedFcn", @(~,~) onStop()), "stop");
 
-    foot = uigridlayout(g, [1 7]);
-    foot.ColumnWidth = {'1x', 144, 120, 100, 104, 74, 64};
+    foot = uigridlayout(g, [1 8]);
+    foot.ColumnWidth = {'1x', 144, 120, 100, 104, 98, 74, 64};
     foot.ColumnSpacing = 6;
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "Answers come from a language model: check every value " + ...
@@ -163,8 +163,11 @@ function showChatWindow(obj)
     setBtn = CarasLabDBApp.withIcon(uibutton(foot, "Text", "Settings…", ...
         "Tooltip", "The model, the database tools' server and the read-only connection", ...
         "ButtonPushedFcn", @(~,~) onSettings()), "settings");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "chat")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "chat")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.chat", f)), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) onClose());
 
@@ -483,7 +486,7 @@ function showChatWindow(obj)
             s.MaxIterations, [], "");
         out = CarasLabDBApp.pFormDialog("Chat settings", specs, ...
             "The password of the read-only login goes in your password file, never here.", ...
-            @accept);
+            @accept, [], 0, "app.chat.settings");
         if ~out.OK || ~isvalid(f)
             return
         end
@@ -543,6 +546,8 @@ function showChatWindow(obj)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "chat");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.chat", f);
         elseif key == "escape"
             if busy
                 onStop();

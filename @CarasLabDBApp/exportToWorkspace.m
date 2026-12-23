@@ -70,7 +70,7 @@ function name = local_promptName(defName)
     %LOCAL_PROMPTNAME Small modal asking for a workspace variable name.
     name = "";
     f = uifigure("Name", "Export to workspace", ...
-        "Position", local_center(360, 130), "WindowStyle", "modal", "Resize", "off", ...
+        "Position", local_center(440, 130), "WindowStyle", "modal", "Resize", "off", ...
         "KeyPressFcn", @(~,e) onKeyPress(e));
     g = uigridlayout(f, [2 2]);
     g.RowHeight = {30, 34};
@@ -86,12 +86,15 @@ function name = local_promptName(defName)
     ed = uieditfield(g, "text", "Value", char(defName), ...
         "ValueChangedFcn", @(~,~) onNameTyped());
 
-    brow = uigridlayout(g, [1 3]);
+    brow = uigridlayout(g, [1 4]);
     brow.Layout.Row = 2; brow.Layout.Column = [1 2];
-    brow.ColumnWidth = {76, '1x', '1x'};
+    brow.ColumnWidth = {98, 74, '1x', '1x'};
     brow.Padding = [0 0 0 0];
-    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "export")), "help");
+    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "export")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.export", f)), "help");
     uibutton(brow, "Text", "Cancel", "Tooltip", "Cancel (Esc)", ...
         "ButtonPushedFcn", @(~,~) onCancel());
     okBtn = CarasLabDBApp.withIcon(uibutton(brow, "Text", "Export", "FontWeight", "bold", ...
@@ -118,6 +121,8 @@ function name = local_promptName(defName)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "export");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.export", f);
         elseif key == "return"
             onOk();
         elseif key == "escape"

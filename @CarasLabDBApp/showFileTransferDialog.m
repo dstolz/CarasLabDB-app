@@ -262,8 +262,8 @@ function nDone = showFileTransferDialog(obj)
     local_at(progLine2, 3, [1 2]);
 
     % ---- footer -----------------------------------------------------------------
-    foot = uigridlayout(g, [1 6]);
-    foot.ColumnWidth = {'1x', 92, 104, 80, 90, 150};
+    foot = uigridlayout(g, [1 7]);
+    foot.ColumnWidth = {'1x', 92, 104, 98, 74, 90, 150};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "FontColor", GREY, "Text", ...
         "Tick the files to take. Grey rows are done or cannot be taken; the Status says why.");
@@ -271,8 +271,11 @@ function nDone = showFileTransferDialog(obj)
         "Tooltip", "Tick every file that can be taken (Ctrl+A)", "ButtonPushedFcn", @(~,~) onTickAll(true)), "tickall");
     untickBtn = CarasLabDBApp.withIcon(uibutton(foot, "Text", "Untick all", "Tag", "untickall", ...
         "Tooltip", "Untick every file", "ButtonPushedFcn", @(~,~) onTickAll(false)), "untickall");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "transfer")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "transfer")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.files.transfer", f)), "help");
     closeBtn = uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) onClose());
     startBtn = CarasLabDBApp.withIcon(uibutton(foot, "Text", "Copy files…", "Tag", "start", "FontWeight", "bold", ...
@@ -310,6 +313,8 @@ function nDone = showFileTransferDialog(obj)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "transfer");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.files.transfer", f);
         elseif key == "escape"
             onClose();
         elseif busy

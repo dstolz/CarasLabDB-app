@@ -130,7 +130,7 @@ function showSubjectEditor(obj, mode, subjectId)
     savedId = subjectId;
     reloadForm = false;         % someone else changed it: open the form again
 
-    res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
+    res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept, [], 0, "app.subject");
     if ~res.OK, return; end
     if reloadForm
         obj.showSubjectEditor(mode, subjectId);

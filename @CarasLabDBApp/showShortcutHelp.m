@@ -257,6 +257,7 @@ function showShortcutHelp(fig, context)
             lines = strings(0, 1);
     end
 
-    lines = [lines; "Ctrl+?           Show this list"];
+    lines = [lines; "F1               More about this window, in the web browser"; ...
+        "Ctrl+?           Show this list"];
     uialert(fig, strjoin(lines, newline), "Keyboard shortcuts", "Icon", "info");
 end

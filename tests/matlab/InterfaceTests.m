@@ -114,6 +114,8 @@ classdef InterfaceTests < matlab.unittest.TestCase
             % the text box's own (ValueChangedFcn), so no KeyPressFcn has it.
             help = InterfaceTests.source("showShortcutHelp");
             tc.verifySubstring(help, "Ctrl+?           Show this list");
+            tc.verifySubstring(help, """F1               More about this window, in the web browser""", ...
+                "added to every list, as Ctrl+? is");
             contexts = regexp(help, 'case "(\w+)"', "tokens");
             contexts = string([contexts{:}]);
             tc.verifyEqual(sort(contexts), sort(InterfaceTests.Windows(:, 1)'), ...
@@ -125,15 +127,90 @@ classdef InterfaceTests < matlab.unittest.TestCase
                     listed = setdiff(listed, "Enter");
                 end
                 tc.verifyNotEmpty(bound, w(1));
-                tc.verifyEqual(listed, bound, "the shortcuts of window '" + w(1) + "'");
+                tc.verifyEqual(union(listed, "F1"), bound, "the shortcuts of window '" + w(1) + "'");
                 tc.verifySubstring(body, "showShortcutHelp(", w(1) + ": Ctrl+? opens the list");
-                tc.verifySubstring(InterfaceTests.source(InterfaceTests.helpButtonFile(w)), ...
-                    """Text"", ""Help""", w(1) + ": a Help button opens it too");
+                buttons = InterfaceTests.source(InterfaceTests.buttonFile(w));
+                tc.verifySubstring(buttons, """Text"", ""Shortcuts""", w(1) + ": a button opens it too");
+                tc.verifySubstring(buttons, """Text"", ""Help""", w(1) + ": and one the help page");
             end
         end
     end
 
+    methods (Test)
+        function everyTopicTheCodeNamesHasItsPage(tc)
+            % Each window's F1 and Help name a topic, and each topic named
+            % anywhere in the app is in wiki/help-topics.json. That the page
+            % and its heading exist is tests/check_wiki.py's.
+            base = "https://example.invalid/wiki";
+            n = 0;
+            listing = dir(fullfile(InterfaceTests.appFolder(), "*.m"));
+            for k = 1:numel(listing)
+                src = InterfaceTests.source(erase(string(listing(k).name), ".m"));
+                t = regexp(src, '"(app(?:\.[a-z]+)+)"', "tokens");
+                if isempty(t)
+                    continue
+                end
+                for topic = unique(string([t{:}]))
+                    n = n + 1;
+                    tc.verifyTrue(startsWith(CarasLabDBApp.helpUrl(topic, base), base + "/"), ...
+                        topic + " (" + listing(k).name + ")");
+                end
+            end
+            tc.verifyGreaterThan(n, 20, "the topics were found in the source");
+            for w = InterfaceTests.Windows'
+                [~, body] = InterfaceTests.boundKeys(InterfaceTests.source(w(2)));
+                tc.verifyTrue(contains(body, "CarasLabDBApp.openHelp(") || ...
+                    (w(1) == "main" && contains(body, "obj.onHelp()")), w(1) + ": F1 opens its page");
+            end
+        end
+
+        function helpUrlGivesAnHttpsPageOrNothing(tc)
+            base = "https://example.invalid/wiki";
+            url = CarasLabDBApp.helpUrl("app.husbandry", base);
+            tc.verifyTrue(startsWith(url, base + "/") && contains(url, "#"), url);
+            tc.verifyEqual(CarasLabDBApp.helpUrl("app.husbandry", base + "/"), url, "one slash only");
+            tc.verifyTrue(startsWith(CarasLabDBApp.helpUrl("app.husbandry", CarasLabDBApp.HelpBase), ...
+                "https://github.com/"));
+            for topic = ["", "app.nothing", "app.Husbandry", string(missing)]
+                tc.verifyEqual(CarasLabDBApp.helpUrl(topic, base), "", "no such topic");
+            end
+            for bad = ["http://example.invalid/wiki", "file:///tmp/wiki", "https://", ...
+                    "https://example.invalid/a b", "javascript:alert(1)", "https://example.invalid/?q="]
+                tc.verifyEqual(CarasLabDBApp.helpUrl("app.husbandry", bad), "", bad);
+            end
+        end
+
+        function helpCanBeSwitchedOffAndPointedElsewhere(tc)
+            had = ispref("CarasLabDBApp", "Prefs");
+            saved = [];
+            if had
+                saved = getpref("CarasLabDBApp", "Prefs");
+                rmpref("CarasLabDBApp", "Prefs");
+            end
+            tc.addTeardown(@() InterfaceTests.restorePrefs(had, saved));
+            s = CarasLabDBApp.helpSettings();
+            tc.verifyEqual(s, struct("Enabled", true, "BaseURL", ""), "the default");
+            CarasLabDBApp.helpSettings(Enabled=false);
+            CarasLabDBApp.helpSettings(BaseURL="https://example.invalid/wiki");
+            s = CarasLabDBApp.helpSettings();
+            tc.verifyEqual(s, struct("Enabled", false, "BaseURL", "https://example.invalid/wiki"));
+            tc.verifyTrue(startsWith(CarasLabDBApp.helpUrl("app.main"), "https://example.invalid/wiki/"));
+            tc.verifyFalse(CarasLabDBApp.openHelp("app.main"), "switched off: no browser is opened");
+            tc.verifyError(@() CarasLabDBApp.helpSettings(BaseURL="http://example.invalid"), ...
+                "CarasLabDBApp:badHelpAddress");
+            tc.verifyEqual(CarasLabDBApp.helpSettings(), s, "a refused address changes nothing");
+        end
+    end
+
     methods (Static, Access = private)
+        function restorePrefs(had, saved)
+            if had
+                setpref("CarasLabDBApp", "Prefs", saved);
+            elseif ispref("CarasLabDBApp", "Prefs")
+                rmpref("CarasLabDBApp", "Prefs");
+            end
+        end
+
         function d = appFolder()
             d = string(fileparts(which("CarasLabDBApp")));
         end
@@ -190,8 +267,8 @@ classdef InterfaceTests < matlab.unittest.TestCase
             keys = unique(keys);
         end
 
-        function f = helpButtonFile(w)
-            %HELPBUTTONFILE The file that builds window W: the main window's buttons are in buildUI.
+        function f = buttonFile(w)
+            %BUTTONFILE The file that builds window W: the main window's buttons are in buildUI.
             f = w(2);
             if w(1) == "main"
                 f = "buildUI";
