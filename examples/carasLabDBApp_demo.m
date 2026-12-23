@@ -28,7 +28,14 @@ db = CarasLabDB( ...
 app = startCarasLabDBApp(db);   %#ok<NASGU>
 
 %% What you can do in the window
-%  * Browse Subjects / Sessions / Events / Artifacts in sortable tables.
+%  * Browse Projects / Subjects / Sessions / Events / Artifacts and the colony's
+%    tabs in sortable tables.
+%  * The actions are in three rows above the tabs: Add (a project, a subject,
+%    a session, an event, a colony record; the day's husbandry), Selected row
+%    (edit, tags, variables, its file, retract) and Tools (copy or move files,
+%    directory searches, integrity, the chat, and refresh / export of the tab
+%    shown). Rest the pointer on a button to read what it does and its
+%    shortcut; Help (Ctrl+?) lists the shortcuts.
 %  * Quick subject search (substring or regex) plus up to four column filters
 %    with Exact / Contains / Regex / Range modes (regex uses Postgres ~*).
 %  * Toggle "Active only" to switch between the *_active views and full history.

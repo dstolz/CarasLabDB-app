@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a speech bubble with three dots</title>
+  <path d="M3 2H13C14.1 2 15 2.9 15 4V9C15 10.1 14.1 11 13 11H7.6L4 14.4V11H3C1.9 11 1 10.1 1 9V4C1 2.9 1.9 2 3 2Z" fill="#8B6BC8"/>
+  <circle cx="4.7" cy="6.5" r="1.1" fill="#FFFFFF"/>
+  <circle cx="8" cy="6.5" r="1.1" fill="#FFFFFF"/>
+  <circle cx="11.3" cy="6.5" r="1.1" fill="#FFFFFF"/>
+</svg>

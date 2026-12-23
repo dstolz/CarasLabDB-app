@@ -27,3 +27,5 @@ forms-csv/
 
 # CI: the server checkout beside the app (schema.sql for the tests)
 /server/
+/gui-failures/
+/gui-gallery/

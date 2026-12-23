@@ -2,9 +2,9 @@ function buildUI(obj)
 %BUILDUI Construct the main window: toolbar, filter panel, tabs and tables.
 %
 %   Applies remembered geometry and the active-view toggle from preferences,
-%   builds the two toolbar rows (actions on the database as a whole, then
-%   actions on the selected row, with Add colony record… and Copy / move files… at its far end),
-%   the browse tabs
+%   builds the three rows of actions (Add; Selected row; Tools, with what
+%   acts on the tab shown at its far end, directly above the tabs), the
+%   browse tabs
 %   (Projects/Subjects/Sessions/Events/Artifacts, and the colony's
 %   Protocols/Assignments/Protocol use/Breeder pairs/Litters) plus the
 %   Custom SQL tab, wires
@@ -30,98 +30,106 @@ function buildUI(obj)
         "CloseRequestFcn", @(s,e) obj.pOnClose(s,e), ...
         "KeyPressFcn", @(s,e) obj.onKeyPress(s,e));
 
-    root = uigridlayout(obj.Fig, [4 1]);
-    root.RowHeight = {30, 30, '1x', 24};
+    root = uigridlayout(obj.Fig, [5 1]);
+    root.RowHeight = {28, 28, 28, '1x', 24};
     root.ColumnWidth = {'1x'};
     root.RowSpacing = 4;
     root.Padding = [6 6 6 6];
 
-    % ---- toolbar, row 1: the database as a whole ----------------------------
-    tb = uigridlayout(root, [1 12]);
-    tb.Layout.Row = 1; tb.Layout.Column = 1;
-    tb.ColumnWidth = {80, 110, 90, 100, 100, 100, 110, 90, 140, 70, '1x', 100};
-    tb.Padding = [0 0 0 0];
+    % Three rows of actions, each with its name in front, and a vertical
+    % rule between the groups of a row. The buttons are found by their text
+    % (tests), and every one says its shortcut in its tooltip.
+    NAME = 86;      % width of a row's name
+    RULE = 1;       % width of the rule between two groups
+    icon = @(b, name) CarasLabDBApp.withIcon(b, name);
 
-    uibutton(tb, "Text", "Refresh", "Tooltip", "Refresh (Ctrl+R)", ...
-        "ButtonPushedFcn", @(s,e) obj.onReload(s,e));
-    uibutton(tb, "Text", "Export → WS", "Tooltip", "Export → Workspace (Ctrl+E)", ...
-        "ButtonPushedFcn", @(s,e) obj.onExport(s,e));
-    uibutton(tb, "Text", "Add Event", "Tooltip", "Add Event (Ctrl+Shift+E)", ...
-        "ButtonPushedFcn", @(~,~) obj.onAddMenu("event"));
-    uibutton(tb, "Text", "Add Subject", "Tooltip", "Add Subject (Ctrl+Shift+S)", ...
-        "ButtonPushedFcn", @(~,~) obj.onAddMenu("subject"));
-    uibutton(tb, "Text", "Add Session", "Tooltip", "Add Session (Ctrl+Shift+N)", ...
-        "ButtonPushedFcn", @(~,~) obj.onAddMenu("session"));
-    uibutton(tb, "Text", "Add Project", "Tooltip", "Add Project (Ctrl+Shift+P)", ...
-        "ButtonPushedFcn", @(~,~) obj.onAddMenu("project"));
-    uibutton(tb, "Text", "Husbandry…", ...
+    % ---- row 1: add a record, in the order of the tabs ----------------------
+    ab = local_actionRow(root, 1, ...
+        {NAME, 110, 112, 114, 102, 158, RULE, 118, '1x', 72}, "actions:add");
+    uilabel(ab, "Text", "Add", "FontWeight", "bold");
+    icon(uibutton(ab, "Text", "Add Project", ...
+        "Tooltip", "Add a project, with its people and links (Ctrl+Shift+P)", ...
+        "ButtonPushedFcn", @(~,~) obj.onAddMenu("project")), "addproject");
+    icon(uibutton(ab, "Text", "Add Subject", "Tooltip", "Add a subject (Ctrl+Shift+S)", ...
+        "ButtonPushedFcn", @(~,~) obj.onAddMenu("subject")), "addsubject");
+    icon(uibutton(ab, "Text", "Add Session", "Tooltip", "Add a session (Ctrl+Shift+N)", ...
+        "ButtonPushedFcn", @(~,~) obj.onAddMenu("session")), "addsession");
+    icon(uibutton(ab, "Text", "Add Event", ...
+        "Tooltip", "Add an event: surgery, recording, behavior, … (Ctrl+Shift+E)", ...
+        "ButtonPushedFcn", @(~,~) obj.onAddMenu("event")), "addevent");
+    obj.UI.Actions = struct();      % the buttons that depend on the tab (pUpdateActions)
+    obj.UI.Actions.colony = icon(uibutton(ab, "Text", "Add colony record…", ...
+        "ButtonPushedFcn", @(s,e) obj.onColonyAdd(s,e)), "addcolony");
+    local_rule(ab);
+    icon(uibutton(ab, "Text", "Husbandry…", ...
         "Tooltip", "Enter today's weights and water for all animals (Ctrl+H)", ...
-        "ButtonPushedFcn", @(s,e) obj.onHusbandry(s,e));
-    uibutton(tb, "Text", "Integrity…", ...
-        "Tooltip", "Show the database integrity report (Ctrl+I)", ...
-        "ButtonPushedFcn", @(s,e) obj.onIntegrity(s,e));
-    uibutton(tb, "Text", "Scan directories…", ...
+        "ButtonPushedFcn", @(s,e) obj.onHusbandry(s,e)), "husbandry");
+    uilabel(ab, "Text", "");   % spacer
+    icon(uibutton(ab, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(obj.Fig, "main")), "help");
+
+    % ---- row 2: the selected row --------------------------------------------
+    % What each one does on the tab shown, and whether it applies there at
+    % all, is CarasLabDBApp.rowAction's; pUpdateActions sets it. Retract is
+    % last, apart from the everyday actions.
+    rb = local_actionRow(root, 2, ...
+        {NAME, 138, 86, 110, RULE, 44, 116, 102, 142, RULE, 112, '1x'}, "actions:row");
+    uilabel(rb, "Text", "Selected row", "FontWeight", "bold");
+    obj.UI.Actions.edit = icon(uibutton(rb, "Text", "Edit / Supersede", ...
+        "ButtonPushedFcn", @(s,e) obj.onEditSelected(s,e)), "edit");
+    obj.UI.Actions.tags = icon(uibutton(rb, "Text", "Tags…", ...
+        "ButtonPushedFcn", @(s,e) obj.onEditTags(s,e)), "tags");
+    obj.UI.Actions.variables = icon(uibutton(rb, "Text", "Variables…", ...
+        "ButtonPushedFcn", @(s,e) obj.onEditVariables(s,e)), "variables");
+    local_rule(rb);
+    uilabel(rb, "Text", "Its file", "HorizontalAlignment", "right", ...
+        "Tooltip", "The file of the row selected on the Artifacts tab");
+    obj.UI.Actions.locate = icon(uibutton(rb, "Text", "Locate file…", ...
+        "ButtonPushedFcn", @(s,e) obj.onLocateFile(s,e)), "locate");
+    obj.UI.Actions.copies = icon(uibutton(rb, "Text", "Copy of…", ...
+        "ButtonPushedFcn", @(s,e) obj.onArtifactCopies(s,e)), "copies");
+    obj.UI.Actions.disposition = icon(uibutton(rb, "Text", "File disposition…", ...
+        "ButtonPushedFcn", @(s,e) obj.onFileDisposition(s,e)), "disposition");
+    local_rule(rb);
+    obj.UI.Actions.retract = icon(uibutton(rb, "Text", "Retract…", ...
+        "ButtonPushedFcn", @(s,e) obj.onRetract(s,e)), "retract");
+    uilabel(rb, "Text", "");   % spacer
+
+    % ---- row 3: files on the NAS | the database | the tab shown --------------
+    tb = local_actionRow(root, 3, ...
+        {NAME, 152, 148, RULE, 104, 80, '1x', 54, 92, 122, 92}, "actions:tools");
+    uilabel(tb, "Text", "Tools", "FontWeight", "bold");
+    icon(uibutton(tb, "Text", "Copy / move files…", ...
+        "Tooltip", "Copy or move files to another folder; their records follow (Ctrl+M)", ...
+        "ButtonPushedFcn", @(s,e) obj.onCopyMoveFiles(s,e)), "transfer");
+    icon(uibutton(tb, "Text", "Scan directories…", ...
         "Tooltip", "The NAS directories searched for new files, and how often (Ctrl+Shift+D)", ...
-        "ButtonPushedFcn", @(s,e) obj.onScanDirectories(s,e));
-    uibutton(tb, "Text", "Ask…", ...
+        "ButtonPushedFcn", @(s,e) obj.onScanDirectories(s,e)), "scandirs");
+    local_rule(tb);
+    icon(uibutton(tb, "Text", "Integrity…", ...
+        "Tooltip", "Show the database integrity report (Ctrl+I)", ...
+        "ButtonPushedFcn", @(s,e) obj.onIntegrity(s,e)), "integrity");
+    icon(uibutton(tb, "Text", "Ask…", ...
         "Tooltip", "Ask the database questions in plain language; it only reads, and every " + ...
         "tool call is listed with its result (Ctrl+Shift+A)", ...
-        "ButtonPushedFcn", @(s,e) obj.onChat(s,e));
+        "ButtonPushedFcn", @(s,e) obj.onChat(s,e)), "ask");
     uilabel(tb, "Text", "");   % spacer
+    uilabel(tb, "Text", "This tab", "FontWeight", "bold", "HorizontalAlignment", "right");
+    icon(uibutton(tb, "Text", "Refresh", ...
+        "Tooltip", "Read the tab shown from the database again (Ctrl+R)", ...
+        "ButtonPushedFcn", @(s,e) obj.onReload(s,e)), "refresh");
+    icon(uibutton(tb, "Text", "Export → WS", ...
+        "Tooltip", "Export the table shown to the MATLAB workspace (Ctrl+E)", ...
+        "ButtonPushedFcn", @(s,e) obj.onExport(s,e)), "export");
     obj.UI.ActiveOnly = uicheckbox(tb, "Text", "Active only", ...
         "Value", logical(obj.Prefs.UseActiveViews), ...
         "Tooltip", "Show current rows only. Untick to see every version, " + ...
             "including superseded and retracted rows.", ...
         "ValueChangedFcn", @(s,e) obj.onRefresh(s,e));
 
-    % ---- toolbar, row 2: the selected row -----------------------------------
-    % Row 1 is full at the default width (1180 px): the two actions that are
-    % not on the selected row sit at the far end of this one.
-    rb = uigridlayout(root, [1 11]);
-    rb.Layout.Row = 2; rb.Layout.Column = 1;
-    rb.ColumnWidth = {90, 130, 80, 100, 90, 70, 110, 90, '1x', 140, 150};
-    rb.Padding = [0 0 0 0];
-
-    uilabel(rb, "Text", "Selected row:", "HorizontalAlignment", "right");
-    uibutton(rb, "Text", "Edit / Supersede", ...
-        "Tooltip", "Edit the selected project, subject, session, protocol, approved number, " + ...
-        "pair or litter, or supersede the selected event (Ctrl+D)", ...
-        "ButtonPushedFcn", @(s,e) obj.onEditSelected(s,e));
-    uibutton(rb, "Text", "Tags…", "Tooltip", "Tags of the selected row (Ctrl+T)", ...
-        "ButtonPushedFcn", @(s,e) obj.onEditTags(s,e));
-    uibutton(rb, "Text", "Variables…", ...
-        "Tooltip", "Variables (named values) of the selected row (Ctrl+L)", ...
-        "ButtonPushedFcn", @(s,e) obj.onEditVariables(s,e));
-    uibutton(rb, "Text", "Retract…", ...
-        "Tooltip", "Retract the selected event or artifact, or withdraw the selected " + ...
-        "protocol assignment (Ctrl+Delete)", ...
-        "ButtonPushedFcn", @(s,e) obj.onRetract(s,e));
-    uibutton(rb, "Text", "File…", ...
-        "Tooltip", "Record that the selected artifact's file was replaced, moved, " + ...
-        "deleted or restored (Ctrl+Shift+F)", ...
-        "ButtonPushedFcn", @(s,e) obj.onFileDisposition(s,e));
-    uibutton(rb, "Text", "Locate file…", ...
-        "Tooltip", "Is the selected artifact's file where it is recorded? If it is " + ...
-        "missing, find it by its contents (Ctrl+O)", ...
-        "ButtonPushedFcn", @(s,e) obj.onLocateFile(s,e));
-    uibutton(rb, "Text", "Copy of…", ...
-        "Tooltip", "What the selected artifact's file is a copy of; mark it a copy of another " + ...
-        "record of the same bytes (Ctrl+Shift+C)", ...
-        "ButtonPushedFcn", @(s,e) obj.onArtifactCopies(s,e));
-    uilabel(rb, "Text", "");   % spacer
-    % Not actions on the selected row: at the far end of the row, where
-    % there is room for them.
-    uibutton(rb, "Text", "Add colony record…", ...
-        "Tooltip", "Add a protocol, an approved number, a breeder pair or a litter, or put " + ...
-        "a subject on a protocol: of the colony tab shown, else you choose (Ctrl+Shift+B)", ...
-        "ButtonPushedFcn", @(s,e) obj.onColonyAdd(s,e));
-    uibutton(rb, "Text", "Copy / move files…", ...
-        "Tooltip", "Copy or move files to another folder; their records follow (Ctrl+M)", ...
-        "ButtonPushedFcn", @(s,e) obj.onCopyMoveFiles(s,e));
-
     % ---- body: filter panel | tab group ------------------------------------
     body = uigridlayout(root, [1 2]);
-    body.Layout.Row = 3; body.Layout.Column = 1;
+    body.Layout.Row = 4; body.Layout.Column = 1;
     body.ColumnWidth = {330, '1x'};
     body.Padding = [0 0 0 0];
     body.ColumnSpacing = 6;
@@ -144,8 +152,10 @@ function buildUI(obj)
     qrow.Padding = [0 0 0 0];
     obj.UI.QuickSearch = uieditfield(qrow, "text", ...
         "Placeholder", "subject_id contains…", ...
+        "Tooltip", "Part of a subject id, e.g. 0123. Enter applies.", ...
         "ValueChangedFcn", @(s,e) obj.onRefresh(s,e));
     obj.UI.QuickRegex = uicheckbox(qrow, "Text", "regex", ...
+        "Tooltip", "Read the search text as a regular expression", ...
         "ValueChangedFcn", @(s,e) obj.onRefresh(s,e));
 
     % Tag filter, same grammar as the web dashboard (see buildWhere): all
@@ -162,7 +172,7 @@ function buildUI(obj)
             "ns:* = any tag of ns; a bare word = tag:word. Enter applies.", ...
         "ValueChangedFcn", @(s,e) obj.onRefresh(s,e));
 
-    uilabel(fg, "Text", "Column filters (all ANDed)", "FontWeight", "bold");
+    uilabel(fg, "Text", "Column filters (all must hold)", "FontWeight", "bold");
 
     modes = {'Exact', 'Contains', 'Regex', 'Range'};
     obj.UI.Filter = struct("Col", {}, "Mode", {}, "Val", {}, "Val2", {});
@@ -190,10 +200,10 @@ function buildUI(obj)
     brow = uigridlayout(fg, [1 2]);
     brow.ColumnWidth = {'1x', '1x'};
     brow.Padding = [0 0 0 0];
-    uibutton(brow, "Text", "Apply", "Tooltip", "Apply filters (Enter)", ...
-        "ButtonPushedFcn", @(s,e) obj.onRefresh(s,e));
-    uibutton(brow, "Text", "Clear", "Tooltip", "Clear filters (Esc)", ...
-        "ButtonPushedFcn", @(s,e) obj.onClearFilters(s,e));
+    icon(uibutton(brow, "Text", "Apply", "Tooltip", "Apply filters (Enter)", ...
+        "ButtonPushedFcn", @(s,e) obj.onRefresh(s,e)), "filter");
+    icon(uibutton(brow, "Text", "Clear", "Tooltip", "Clear filters (Esc)", ...
+        "ButtonPushedFcn", @(s,e) obj.onClearFilters(s,e)), "clear");
 
     % ---- tab group with browse tabs ----------------------------------------
     tg = uitabgroup(body);
@@ -207,6 +217,11 @@ function buildUI(obj)
     for k = 1:numel(defs)
         d = defs(k);
         tabH = uitab(tg, "Title", d.Title, "Tag", char(d.Key));
+        try
+            tabH.Tooltip = local_tabTip(d.Key);
+        catch
+            % what the tab holds, for a new user; the title is enough without it
+        end
         tgrid = uigridlayout(tabH, [1 1]);
         tgrid.Padding = [4 4 4 4];
         tblH = uitable(tgrid, ...
@@ -244,8 +259,8 @@ function buildUI(obj)
         "Items", local_historyItems(obj.Prefs.SqlHistory), ...
         "Value", "(history)", ...
         "ValueChangedFcn", @(s,e) obj.pRecallSql(s,e));
-    uibutton(sqlTop, "Text", "Run", "Tooltip", "Run query (Ctrl+Enter)", ...
-        "ButtonPushedFcn", @(~,~) obj.runCustomSQL());
+    icon(uibutton(sqlTop, "Text", "Run", "Tooltip", "Run query (Ctrl+Enter)", ...
+        "ButtonPushedFcn", @(~,~) obj.runCustomSQL()), "run");
 
     obj.UI.SqlEditor = uitextarea(sg, "Value", cellstr(splitlines(obj.Prefs.LastSql)));
     obj.UI.SqlEditor.FontName = "monospaced";
@@ -264,7 +279,7 @@ function buildUI(obj)
 
     % ---- status bar ---------------------------------------------------------
     obj.UI.Status = uilabel(root, "Text", "Ready.", "HorizontalAlignment", "left");
-    obj.UI.Status.Layout.Row = 4; obj.UI.Status.Layout.Column = 1;
+    obj.UI.Status.Layout.Row = 5; obj.UI.Status.Layout.Column = 1;
     % Who the entries of this session are recorded under, by name where the
     % person can be read (the id alone says little to the person reading it).
     person = obj.Db.CurrentPersonId;
@@ -291,9 +306,43 @@ function buildUI(obj)
     end
     tg.SelectedTab = tg.Children(find(keys == want, 1));
     obj.pPopulateFilterColumns();
+    obj.pUpdateActions();
 end
 
 % ---- obj-free helpers --------------------------------------------------------
+function g = local_actionRow(root, row, widths, tag)
+    %LOCAL_ACTIONROW One row of the main window's actions; its children fill it from the left.
+    g = uigridlayout(root, [1 numel(widths)], "Tag", tag);
+    g.Layout.Row = row;
+    g.Layout.Column = 1;
+    g.ColumnWidth = widths;
+    g.ColumnSpacing = 6;
+    g.Padding = [0 0 0 0];
+end
+
+function local_rule(g)
+    %LOCAL_RULE A vertical rule between two groups of actions.
+    uipanel(g, "BorderType", "none", "BackgroundColor", [0.6 0.6 0.6]);
+end
+
+function tip = local_tabTip(key)
+    %LOCAL_TABTIP What a browse tab holds, in a few words.
+    switch key
+        case "projects",    tip = "The lab's projects, with their people and links";
+        case "subjects",    tip = "The animals";
+        case "sessions",    tip = "Recording and behavior sessions of a subject";
+        case "events",      tip = "What was done: births, surgeries, recordings, behavior, " + ...
+                "husbandry, histology, analyses, …";
+        case "artifacts",   tip = "The files on lab storage, each with the event that made it";
+        case "protocols",   tip = "IACUC protocols, and whether they are expired";
+        case "assignments", tip = "Which protocol each subject is on";
+        case "usage",       tip = "Animals used against the approved number, per protocol and species";
+        case "pairs",       tip = "The breeding colony's pairs";
+        case "litters",     tip = "The litters of the breeding pairs";
+        otherwise,          tip = "";
+    end
+end
+
 function items = local_historyItems(hist)
     items = ["(history)"; hist(:)];
     items = cellstr(items);

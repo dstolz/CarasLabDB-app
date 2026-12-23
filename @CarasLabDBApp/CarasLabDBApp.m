@@ -30,6 +30,9 @@ classdef CarasLabDBApp < handle
 %   workspace; run vetted read-only custom SQL with history recall; and ask
 %   the database questions in plain language in a chat that only reads, with
 %   every tool call and its result listed beside it (Ask…, Ctrl+Shift+A).
+%   The actions are in three rows above the tabs: Add, Selected row (a
+%   button that does not apply on the tab shown is disabled, and its tooltip
+%   says why), and Tools. Help (Ctrl+?) lists the shortcuts.
 %   Window geometry, connection (minus password), the active view toggle,
 %   and SQL history persist between sessions.
 %
@@ -116,6 +119,9 @@ classdef CarasLabDBApp < handle
     methods (Static)
         specs = eventFieldSpecs(eventType)
         showShortcutHelp(fig, context)
+        f = iconFile(name)
+        b = withIcon(b, name)
+        [enabled, tip, label] = rowAction(action, entity)
         [action, v] = fieldChange(f, raw, isEdit, opts)
         [v, err] = parseNumber(txt)
         [ids, problem] = pupIds(highest, n)
@@ -513,7 +519,23 @@ classdef CarasLabDBApp < handle
             end
         end
 
+        function pUpdateActions(obj)
+            %PUPDATEACTIONS Fit the tab-dependent buttons to the tab shown (CarasLabDBApp.rowAction).
+            d = obj.pCurrentTabDef();
+            entity = "";
+            if ~isempty(d), entity = string(d.Entity); end
+            names = fieldnames(obj.UI.Actions);
+            for k = 1:numel(names)
+                [enabled, tip, label] = CarasLabDBApp.rowAction(names{k}, entity);
+                b = obj.UI.Actions.(names{k});
+                b.Text = label;
+                b.Tooltip = tip;
+                b.Enable = matlab.lang.OnOffSwitchState(enabled);
+            end
+        end
+
         function onTabChanged(obj, ~, ~)
+            obj.pUpdateActions();
             obj.pPopulateFilterColumns();
             obj.refreshActiveTab();
         end

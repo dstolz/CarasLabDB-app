@@ -127,16 +127,19 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
         readExtra = extraFcn(extraPanel);
     end
 
-    brow = uigridlayout(outer, [1 3]);
-    brow.ColumnWidth = {'1x', 100, 100};
+    brow = uigridlayout(outer, [1 4]);
+    brow.ColumnWidth = {'1x', 80, 100, 100};
     brow.Padding = [0 0 0 0];
     uilabel(brow, "Text", "");
+    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "form")), "help");
     uibutton(brow, "Text", "Cancel", "Tooltip", "Cancel (Esc)", ...
         "ButtonPushedFcn", @(~,~) onCancel());
     okTip = "Save (Ctrl+S";
     if ~hasTextarea, okTip = okTip + ", Enter"; end
     okTip = okTip + ")";
-    uibutton(brow, "Text", "OK", "Tooltip", char(okTip), "ButtonPushedFcn", @(~,~) onOk());
+    CarasLabDBApp.withIcon(uibutton(brow, "Text", "OK", "FontWeight", "bold", "Tooltip", char(okTip), ...
+        "ButtonPushedFcn", @(~,~) onOk()), "accept");
 
     uiwait(f);
     if isvalid(f), delete(f); end

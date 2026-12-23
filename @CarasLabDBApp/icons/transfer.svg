@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>a folder with an arrow going into it</title>
+  <path d="M1 3.5C1 2.9 1.4 2.5 2 2.5H5.6L7.2 4.2H13C13.6 4.2 14 4.6 14 5.2V8.4H9.6V8.4L8.4 9.6V12.5H2C1.4 12.5 1 12.1 1 11.5Z" fill="#BC7C1B"/>
+  <path d="M8.6 12.3H14.4M12 9.6L14.7 12.3L12 15" fill="none" stroke="#3B82C4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

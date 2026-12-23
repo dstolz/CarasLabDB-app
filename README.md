@@ -88,6 +88,9 @@ folder):
 tests\Run-MatlabTests.ps1 -Admin postgres TagGuiTests FileRecoveryTests FileTransferTests ChatTests
 ```
 
+In CI the Linux R2025a job also prints pictures of the app's windows into its
+log; `python tests/screen_to_log.py --decode LOG FOLDER` writes them out as PNGs.
+
 The GUI tests need a database: set `CARASLABDB_MTEST_ADMIN` (or pass `-Admin`);
 the scratch database is created and dropped by the client's `LabScratchDb`, with
 `schema.sql` and `grants.sql` from the CarasLabDB checkout named by

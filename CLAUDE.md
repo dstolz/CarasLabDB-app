@@ -27,9 +27,10 @@ Layout:
   chat. `startCarasLabDBApp` puts its root on the path when it is there
   (never `genpath`); without it everything but the chat works.
 - `tests/`: `tests/matlab` (`TagGuiTests`, `FileRecoveryTests`, `FileTransferTests`,
-  `ChatTests`, `VersionTests`, `alertSpy/`),
+  `ChatTests`, `InterfaceTests`, `VersionTests`, `alertSpy/`), `tests/gallery` (pictures of the
+  windows, below),
   `run_matlab_tests.m`, `Run-MatlabTests.ps1`, `setup_test_paths.m`,
-  `check_matlab_syntax.py`.
+  `check_matlab_syntax.py`, `screen_to_log.py`.
 - `examples/carasLabDBApp_demo.m`.
 - `VERSION`, `tools/code_version.py`: the code version (below).
 
@@ -119,7 +120,7 @@ schema.
   number and unit, hours `HH:mm`, root / path / layout / time zone disabled
   once the directory has runs -- and tabs of its runs and held files; Ctrl+S,
   Ctrl+N, Ctrl+R, Esc; read-only unless `canEditScanDirectories`) and an
-  integrity view (Ctrl+I) with File… (Ctrl+Shift+F) and Find files… (Ctrl+F,
+  integrity view (Ctrl+I) with File disposition… (Ctrl+Shift+F) and Find files… (Ctrl+F,
   `showFindFileDialog`, window "Find missing files": lists a mounted
   storage root folder by folder, reads only candidates -- files of a
   missing file's size, narrowed by an optional file-name regex, which is
@@ -201,6 +202,32 @@ schema.
   reports bytes read per chunk, and a file not read whole to the size it had
   when the read began is `CarasLabDB:fileReadIncomplete`. Ctrl+? lists the shortcuts. Its settings persist
   through `getpref`/`setpref` (`loadPrefs`/`savePrefs`).
+- **How the windows are laid out.** The main window has three named rows of
+  actions above the filters and the tabs: *Add* (Project, Subject, Session,
+  Event, colony record, in the order of the tabs; then Husbandry…, and Help at
+  the end), *Selected row* (Edit / Supersede, Tags…, Variables…; *Its file*:
+  Locate file…, Copy of…, File disposition…; Retract… last, apart from the
+  everyday ones) and *Tools* (Copy / move files…, Scan directories…;
+  Integrity…, Ask…; and, directly above the tabs, *This tab*: Refresh, Export →
+  WS, Active only). Rules a change must keep: a new action goes into the row of
+  what it acts on. A button that has no row to act on, on the tab shown, is
+  disabled and its tooltip says why and where it works: `CarasLabDBApp.rowAction`
+  (database-free) is the one place, by the tab and never by the selection, and
+  the shortcut still answers in an alert; on Assignments Retract… reads
+  Withdraw…. Every button says its shortcut in its tooltip, and every window has
+  Help (Ctrl+?). The foot of a window is: its own tools, Refresh, Help, Close or
+  Cancel, and at the far right the main button, in bold (where the main button
+  belongs to a form, as Save in the variables editor, it stays beside its
+  fields, bold too). A shortcut added to a
+  window's `KeyPressFcn` is added to `showShortcutHelp` (`InterfaceTests`
+  compares the two).
+- **Icons** are the app's own drawings, `@CarasLabDBApp/icons/<name>.svg`: plain
+  shapes, 16 by 16 pixels, no text, in mid-tone colours that show on a light
+  and on a dark window. A button gets one with `CarasLabDBApp.withIcon(b, name)`
+  and keeps its text; a missing file leaves the button without one. One action
+  has one icon in every window; Close and Cancel have none. No third-party icon
+  set. Every file there is used and every name used has its file
+  (`InterfaceTests`).
 - **A failed save and another person's change.** An error does not mean that
   nothing was stored. The event editor mints the event's id once per form
   (`EventId=`; a correction passes it in `EventOverrides.event_id`), asks the
@@ -332,7 +359,8 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   filters, tag editor, variables editor, scan-directories and project dialogs,
   driven with `matlab.uitest`), `FileRecoveryTests`, `FileTransferTests`, `ChatTests` (the
   chat's rules, with the SDK's request seam in place of a model: no database, network or
-  display) and `VersionTests` (the code version) live here; `LabScratchDb`,
+  display), `InterfaceTests` (icons, tooltips, shortcut lists, read from the source: no
+  database, no display) and `VersionTests` (the code version) live here; `LabScratchDb`,
   `RecordingConnection` and the other shared fixtures come from
   `external/CarasLabDB-client/tests/matlab` (`setup_test_paths`). The database
   tests are opt-in through `CARASLABDB_MTEST_ADMIN` (see `LabScratchDb`; the
@@ -349,6 +377,13 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   opened and closed sometimes took no gesture afterwards. A gesture that does
   not complete reports the windows and keeps its screen, which CI also prints
   into the job's log (`tests/screen_to_log.py`; `--decode` writes it back).
+- **Pictures of the windows**: CI (R2025a, Linux) ends with
+  `tests/gallery/make_gallery.m`, which opens the main window and the most used
+  dialogs on made-up rows and copies the screen, and `python
+  tests/screen_to_log.py --gallery DIR` prints them into the job's log in
+  colour. To look at them, save the log and run `python tests/screen_to_log.py
+  --decode LOG FOLDER`. They check nothing and never fail the job. A new
+  window worth seeing gets a method in `AppGallery`.
 - **Syntax check without MATLAB**: `python tests/check_matlab_syntax.py` (needs
   Octave; a parse only; the client is not parsed here).
 - **Start the app**: `startCarasLabDBApp`; `examples/carasLabDBApp_demo.m` is the

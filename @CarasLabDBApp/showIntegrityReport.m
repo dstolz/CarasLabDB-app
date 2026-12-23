@@ -18,7 +18,7 @@ function showIntegrityReport(obj)
 %   that do, and the report runs the check again after either records
 %   something:
 %
-%     File… (Ctrl+Shift+F)  for a finding about one artifact's file
+%     File disposition… (Ctrl+Shift+F)  for a finding about one artifact's file
 %                           (artifact_verification_failed,
 %                           artifact_never_verified, disposed_file_found):
 %                           record what became of the file -- deleted,
@@ -71,22 +71,22 @@ function showIntegrityReport(obj)
         "Tooltip", "The selected finding in full; the text can be selected and copied");
 
     foot = uigridlayout(g, [1 6]);
-    foot.ColumnWidth = {'1x', 80, 110, 90, 80, 90};
+    foot.ColumnWidth = {'1x', 144, 112, 92, 80, 90};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "Errors first. Select a row to read the whole finding.", ...
         "FontColor", [0.35 0.35 0.35]);
-    uibutton(foot, "Text", "File…", "Tooltip", ...
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "File disposition…", "Tooltip", ...
         "Record what became of the file of the selected finding: deleted, moved, " + ...
         "replaced, restored (Ctrl+Shift+F)", ...
-        "ButtonPushedFcn", @(~,~) onDisposition());
-    uibutton(foot, "Text", "Find files…", "Tooltip", ...
+        "ButtonPushedFcn", @(~,~) onDisposition()), "disposition");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Find files…", "Tooltip", ...
         "Look for missing files by size and checksum: the selected finding's file, " + ...
         "or with no such finding selected every file whose latest check failed (Ctrl+F)", ...
-        "ButtonPushedFcn", @(~,~) onFind());
-    uibutton(foot, "Text", "Refresh", "Tooltip", "Run the check again (Ctrl+R)", ...
-        "ButtonPushedFcn", @(~,~) reload());
-    uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "integrity"));
+        "ButtonPushedFcn", @(~,~) onFind()), "find");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Refresh", "Tooltip", "Run the check again (Ctrl+R)", ...
+        "ButtonPushedFcn", @(~,~) reload()), "refresh");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "integrity")), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) delete(f));
 
@@ -132,7 +132,7 @@ function showIntegrityReport(obj)
     end
 
     function onDisposition()
-        %ONDISPOSITION File… (Ctrl+Shift+F): what became of the selected finding's file.
+        %ONDISPOSITION File disposition… (Ctrl+Shift+F): what became of the selected finding's file.
         [check, about] = picked();
         if strlength(check) == 0
             uialert(f, "Select a finding about a file first.", "File disposition");

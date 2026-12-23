@@ -45,6 +45,9 @@ jobs:
       - name: The code version is stated the same everywhere
         run: python3 tools/code_version.py
 
+      - name: The script that prints screens into the log
+        run: python3 tests/check_screen_to_log.py
+
   # MathWorks actions license MATLAB and the Database Toolbox without a token
   # because the repository is public; a private repository would need a batch
   # licensing token in MLM_LICENSE_TOKEN. The GUI tests open uifigures, which
@@ -163,6 +166,24 @@ jobs:
           path: gui-failures
           if-no-files-found: ignore
           retention-days: 14
+
+      # Pictures of the app's windows on made-up rows, printed into this log in
+      # colour, so that a change of the windows can be looked at without
+      # MATLAB. They check nothing: neither step can fail the job.
+      - name: Take pictures of the app's windows
+        if: ${{ !cancelled() && matrix.release == 'R2025a' }}
+        continue-on-error: true
+        uses: matlab-actions/run-command@v3
+        timeout-minutes: 10
+        env:
+          APPGALLERY_DIR: ${{ github.workspace }}/gui-gallery
+        with:
+          command: addpath("tests", "tests/gallery"); make_gallery
+
+      - name: Show the app's windows
+        if: ${{ !cancelled() && matrix.release == 'R2025a' }}
+        continue-on-error: true
+        run: python3 tests/screen_to_log.py --gallery gui-gallery
 
   # The app is used on Windows, and the file code has branches of its own
   # there (letter case, canonical and long paths). No database: the database

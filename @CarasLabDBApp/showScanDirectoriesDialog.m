@@ -126,7 +126,7 @@ function showScanDirectoriesDialog(obj)
     % ---- the form ---------------------------------------------------------
     panel = uipanel(g, "Title", "Directory", "Tag", "scan:edit");
     ep = uigridlayout(panel, [5 8]);
-    ep.ColumnWidth = {90, '1.2x', 70, '1x', 75, '1x', 70, '1x'};
+    ep.ColumnWidth = {90, '1.2x', 70, '1x', 75, '1x', 76, '1x'};
     ep.RowHeight = {24, 24, 24, 24, '1x'};
     ep.Padding = [8 6 8 6];
     ep.RowSpacing = 6;
@@ -230,13 +230,13 @@ function showScanDirectoriesDialog(obj)
     msgLbl = uilabel(ep, "Text", "", "WordWrap", "on", "Tag", "scan:message", ...
         "VerticalAlignment", "top");
     local_at(msgLbl, 5, [1 6]);
-    newBtn = uibutton(ep, "Text", "New", "Tag", "scan:new", ...
+    newBtn = CarasLabDBApp.withIcon(uibutton(ep, "Text", "New", "Tag", "scan:new", ...
         "Tooltip", "Clear the form for a new directory (Ctrl+N)", ...
-        "ButtonPushedFcn", @(~,~) onNew());
+        "ButtonPushedFcn", @(~,~) onNew()), "new");
     local_at(newBtn, 5, 7);
-    saveBtn = uibutton(ep, "Text", "Save", "Tag", "scan:save", ...
+    saveBtn = CarasLabDBApp.withIcon(uibutton(ep, "Text", "Save", "Tag", "scan:save", "FontWeight", "bold", ...
         "Tooltip", "Save the directory in the form (Ctrl+S)", ...
-        "ButtonPushedFcn", @(~,~) onSave());
+        "ButtonPushedFcn", @(~,~) onSave()), "save");
     local_at(saveBtn, 5, 8);
 
     % The tooltips the four frozen controls have while they can be changed.
@@ -261,13 +261,13 @@ function showScanDirectoriesDialog(obj)
     heldTbl = uitable(hg, "RowName", {}, "ColumnSortable", false, "Tag", "scan:held");
 
     foot = uigridlayout(g, [1 4]);
-    foot.ColumnWidth = {'1x', 80, 90, 90};
+    foot.ColumnWidth = {'1x', 92, 80, 90};
     foot.Padding = [0 0 0 0];
     statusLbl = uilabel(foot, "Text", "", "Tag", "scan:status", "FontColor", [0.35 0.35 0.35]);
-    uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "scandirs"));
-    uibutton(foot, "Text", "Refresh", "Tooltip", "Reload the list, its runs and held files (Ctrl+R)", ...
-        "ButtonPushedFcn", @(~,~) onRefresh());
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Refresh", "Tooltip", "Reload the list, its runs and held files (Ctrl+R)", ...
+        "ButtonPushedFcn", @(~,~) onRefresh()), "refresh");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "scandirs")), "help");
     uibutton(foot, "Text", "Close", "Tooltip", "Close (Esc)", ...
         "ButtonPushedFcn", @(~,~) onClose());
 

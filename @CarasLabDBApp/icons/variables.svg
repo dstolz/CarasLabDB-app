@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>three sliders at different settings</title>
+  <path d="M1.5 3.5H14.5M1.5 8H14.5M1.5 12.5H14.5" fill="none" stroke="#7A8591" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="10.6" cy="3.5" r="2.1" fill="#8B6BC8"/>
+  <circle cx="4.8" cy="8" r="2.1" fill="#8B6BC8"/>
+  <circle cx="9" cy="12.5" r="2.1" fill="#8B6BC8"/>
+</svg>

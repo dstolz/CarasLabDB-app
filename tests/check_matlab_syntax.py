@@ -47,7 +47,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PATTERNS = ("*.m", "@CarasLabDBApp/*.m",
-            "tests/*.m", "tests/matlab/*.m", "tests/matlab/*/*.m", "examples/*.m")
+            "tests/*.m", "tests/matlab/*.m", "tests/matlab/*/*.m",
+            "tests/gallery/*.m", "examples/*.m")
 
 ARGUMENTS = re.compile(r"^\s*arguments\s*(\([A-Za-z, ]*\))?\s*(%.*)?$")
 ABSTRACT_METHODS = re.compile(r"^\s*methods\s*\([^)]*\bAbstract\b[^)]*\)\s*(%.*)?$")
