@@ -25,7 +25,8 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
     end
 
     properties (Constant)
-        Settle = 2          % seconds a window is given to draw itself
+        Settle = 2          % seconds a window is given to finish once it is seen on the screen
+        DrawLimit = 40      % seconds a window may take to appear on the screen at all
         TimeLimit = 90      % seconds one picture may take before every window is closed
         World = "AppGallery_world"      % groot appdata: the ids of the rows (STOCK)
     end
@@ -216,16 +217,31 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
         function capture(f, name)
             %CAPTURE Copy the screen and note where window F is on it.
             figure(f);
-            t0 = tic;
-            while toc(t0) < AppGallery.Settle
-                drawnow;
-                pause(0.1);
-            end
             folder = string(getenv("APPGALLERY_DIR"));
             screen = string(getenv("TAGGUITESTS_FRAMEBUFFER"));
             if strlength(folder) == 0 || ~isfile(screen)
                 fprintf("(no picture %s: APPGALLERY_DIR and TAGGUITESTS_FRAMEBUFFER are needed)\n", name);
                 return
+            end
+            % The first window of a MATLAB takes seconds to appear: a picture
+            % taken before that is of an empty screen. So wait until the
+            % window's place on the screen holds more than one colour, then
+            % give it the time to finish.
+            t0 = tic;
+            seen = false;
+            while ~seen && toc(t0) < AppGallery.DrawLimit
+                drawnow;
+                pause(0.2);
+                seen = AppGallery.shown(screen, f);
+            end
+            if ~seen
+                fprintf("(picture %s: the window was not on the screen after %d s)\n", ...
+                    name, AppGallery.DrawLimit);
+            end
+            t0 = tic;
+            while toc(t0) < AppGallery.Settle
+                drawnow;
+                pause(0.1);
             end
             if ~isfolder(folder)
                 mkdir(folder);
@@ -238,6 +254,59 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
             fprintf(fid, "%d %d %d %d\n", round([p(1) - 1, whole(4) - (p(2) - 1) - p(4), p(3), p(4)]));
             fclose(fid);
             fprintf("Picture %s taken.\n", name);
+        end
+
+        function tf = shown(screen, f)
+            %SHOWN Whether window F is drawn on the screen file SCREEN (an X window dump).
+            %   True when one of three rows across the window's place holds
+            %   more than one colour. A file that cannot be read as a dump
+            %   answers false; nothing here throws.
+            tf = false;
+            try
+                fid = fopen(screen, "r", "ieee-be");
+                if fid < 0
+                    return
+                end
+                closer = onCleanup(@() fclose(fid));
+                h = fread(fid, 25, "uint32=>double");
+                if numel(h) < 25 || h(2) ~= 7
+                    return
+                end
+                width = h(5);
+                height = h(6);
+                bytesPerPixel = h(12) / 8;
+                bytesPerLine = h(13);
+                first = h(1) + 12 * h(20);          % header, then the colour table
+                if bytesPerPixel < 1 || bytesPerPixel ~= floor(bytesPerPixel)
+                    return
+                end
+                p = f.Position;
+                whole = get(groot, "ScreenSize");
+                x0 = max(0, round(p(1) - 1));
+                y0 = max(0, round(whole(4) - (p(2) - 1) - p(4)));
+                x1 = min(width, round(p(1) - 1 + p(3)));
+                y1 = min(height, round(whole(4) - (p(2) - 1)));
+                if x1 - x0 < 2 || y1 - y0 < 2
+                    return
+                end
+                for part = [0.25 0.5 0.75]
+                    y = y0 + floor((y1 - y0) * part);
+                    if fseek(fid, first + y * bytesPerLine + x0 * bytesPerPixel, "bof") ~= 0
+                        return
+                    end
+                    row = fread(fid, (x1 - x0) * bytesPerPixel, "uint8=>double");
+                    if numel(row) ~= (x1 - x0) * bytesPerPixel
+                        return
+                    end
+                    px = reshape(row, bytesPerPixel, []);
+                    if any(any(px ~= px(:, 1)))
+                        tf = true;
+                        return
+                    end
+                end
+            catch
+                tf = false;
+            end
         end
 
         function w = world()
