@@ -10,6 +10,8 @@
 - A field you empty is cleared. A field you do not touch is not written again.
 - Numbers use a period: `71.9`. A comma is refused, never guessed.
 - If the database refuses something, the form stays open and shows its reason.
+- A change never overwrites what another person saved while your form was open:
+  see [Someone else changed it](When-a-Save-Fails#someone-else-changed-it).
 
 Projects, animals, sessions and colony records are changed in place, and the
 database keeps every earlier value. An event is not changed: it is

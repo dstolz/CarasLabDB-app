@@ -87,6 +87,8 @@ function showProjectEditor(obj, mode, projectId)
     people   = local_noPeople();        % every person: Id, Name, Active
     members  = local_noMembers();       % the project's people: Id, Name, Role, Since
     links    = local_noLinks();         % the project's links
+    memberRows = table();               % the people and links as read (Expect=)
+    linkRows = table();
     roots    = local_roots(db);         % storage roots: Id (text), Name
     linkId   = "";                      % the link shown in the boxes ("" = a new one)
     lastList = "";                      % "people" | "links": what Delete acts on
@@ -513,9 +515,17 @@ function showProjectEditor(obj, mode, projectId)
         if ~isempty(clearCols)
             args = [args, {"Clear", clearCols}];
         end
+        expect = CarasLabDBApp.expectedValues(detailsRow, string({changes.Col}));
         try
-            db.updateProject(pid, args{:});
+            db.updateProject(pid, args{:}, Expect=expect);
         catch updErr
+            stale = CarasLabDBApp.tellStale(f, updErr, "the project", changes);
+            if stale ~= ""
+                if stale == "reload"
+                    reloadDetails();
+                end
+                return
+            end
             uialert(f, string(updErr.message), "Save project failed");
             return
         end
@@ -534,6 +544,7 @@ function showProjectEditor(obj, mode, projectId)
             uialert(f, string(loadErr.message), "Load people failed");
             return
         end
+        memberRows = M;                 % as read: what a role's Expect= comes from
         members = local_members(M, people);
         memberTbl.Data = local_memberTable(members);
         memberTbl.Selection = [];
@@ -629,9 +640,18 @@ function showProjectEditor(obj, mode, projectId)
                 end
                 return
             end
+            expect = CarasLabDBApp.expectedValues( ...
+                memberRows(string(memberRows.person_id) == person, :), "role");
             try
-                db.updateProjectMember(ProjectId=pid, PersonId=person, Role=roleArg);
+                db.updateProjectMember(ProjectId=pid, PersonId=person, Role=roleArg, Expect=expect);
             catch updErr
+                stale = CarasLabDBApp.tellStale(f, updErr, who + "'s role", change);
+                if stale ~= ""
+                    if stale == "reload"
+                        reloadMembers(person);
+                    end
+                    return
+                end
                 uialert(f, string(updErr.message), "Role not saved");
                 return
             end
@@ -681,6 +701,7 @@ function showProjectEditor(obj, mode, projectId)
             uialert(f, string(loadErr.message), "Load links failed");
             return
         end
+        linkRows = A;                   % as read: what a link's Expect= comes from
         links = local_links(A);
         linkTbl.Data = local_linkTable(links, roots);
         linkTbl.Selection = [];
@@ -847,9 +868,20 @@ function showProjectEditor(obj, mode, projectId)
         if ~isempty(clearCols)
             updArgs = [updArgs, {"Clear", clearCols}];
         end
+        % the row as read, for NULL and "" to stay apart
+        stored = linkRows(string(linkRows.project_artifact_id) == linkId, :);
+        written = local_writtenColumns(updArgs, links, k);
         try
-            db.updateProjectArtifact(linkId, updArgs{:});
+            db.updateProjectArtifact(linkId, updArgs{:}, ...
+                Expect=CarasLabDBApp.expectedValues(stored, string({written.Col})));
         catch updErr
+            stale = CarasLabDBApp.tellStale(f, updErr, "the link", written, Show=@showRoot);
+            if stale ~= ""
+                if stale == "reload"
+                    reloadLinks(linkId);
+                end
+                return
+            end
             uialert(f, string(updErr.message), "Link not saved");
             return
         end
@@ -857,6 +889,16 @@ function showProjectEditor(obj, mode, projectId)
         lastList = "links";
         reloadLinks(linkId);
         status.Text = "Saved the link """ + L.Title + """.";
+    end
+
+    function v = showRoot(col, v)
+        %SHOWROOT A storage root by its name in a message.
+        if col == "storage_root_id"
+            k = find(roots.Id == v, 1);
+            if ~isempty(k)
+                v = roots.Name(k);
+            end
+        end
     end
 
     function onRemoveLink()
@@ -1301,6 +1343,30 @@ function changed = local_writtenLinkCols(args, clearCols)
     for w = written
         k = find(keys == w, 1);
         changed(end+1) = struct("Label", names(k), "Col", cols(k)); %#ok<AGROW>
+    end
+end
+
+function written = local_writtenColumns(args, links, k)
+    %LOCAL_WRITTENCOLUMNS What an update of link K writes, by database column, old and new.
+    %   ARGS are the Name=Value arguments of updateProjectArtifact, its
+    %   Clear= included.
+    keys = ["Title", "Kind", "Uri", "StorageRootId", "RelativePath", "Description"];
+    cols = ["title", "kind", "uri", "storage_root_id", "relative_path", "description"];
+    names = ["Title", "Kind", "Link", "Storage root", "Path", "Description"];
+    was = [links.Title(k), links.Kind(k), links.Uri(k), links.Root(k), links.Path(k), links.Desc(k)];
+    written = struct("Label", {}, "Old", {}, "New", {}, "Col", {});
+    for i = 1:2:numel(args)
+        if string(args{i}) == "Clear"
+            for c = reshape(string(args{i+1}), 1, [])
+                j = find(cols == c, 1);
+                written(end+1) = struct("Label", names(j), "Old", CarasLabDBApp.formatValue(was(j)), ...
+                    "New", "(cleared)", "Col", c); %#ok<AGROW>
+            end
+        else
+            j = find(keys == string(args{i}), 1);
+            written(end+1) = struct("Label", names(j), "Old", CarasLabDBApp.formatValue(was(j)), ...
+                "New", CarasLabDBApp.formatValue(args{i+1}), "Col", cols(j)); %#ok<AGROW>
+        end
     end
 end
 

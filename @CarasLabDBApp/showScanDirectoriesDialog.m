@@ -104,6 +104,8 @@ function showScanDirectoriesDialog(obj)
     dirs = local_noDirs();          % the listed directories (getScanDirectories)
     editingId = NaN;                % the directory in the form; NaN = a new one
     orig = struct();                % its stored values
+    rawRows = table();              % the listed rows as read
+    origRow = table();              % the loaded directory's row as read
     loaded = struct();              % the form as loaded, to tell (and send only) what was edited
     busy = false;
 
@@ -376,6 +378,7 @@ function showScanDirectoriesDialog(obj)
             return
         end
         dirs = local_dirs(D);
+        rawRows = D;                    % the same rows in the same order
         dirTbl.Data = local_dirTable(dirs);
         try
             removeStyle(dirTbl);
@@ -429,6 +432,7 @@ function showScanDirectoriesDialog(obj)
     function loadRow(k)
         %LOADROW Put directory K of the list in the form.
         editingId = dirs.Id(k);
+        origRow = rawRows(k, :);        % as read: what Expect= comes from
         orig = struct("RootId", dirs.RootId(k), "Path", dirs.Path(k), ...
             "Layout", dirs.Layout(k), "IntervalMin", dirs.IntervalMin(k), ...
             "Start", dirs.Start(k), "End", dirs.End(k), "AgeMin", dirs.AgeMin(k), ...
@@ -680,6 +684,17 @@ function showScanDirectoriesDialog(obj)
         end
     end
 
+    function reloadStored(id)
+        %RELOADSTORED Read the list again and put directory ID as stored in the form.
+        reloadList(id);
+        k = find(dirs.Id == id, 1);
+        if isempty(k)
+            clearForm();
+        else
+            loadRow(k);
+        end
+    end
+
     function onSave()
         %ONSAVE Save (Ctrl+S): check the form, then add or update the directory.
         if busy
@@ -741,19 +756,28 @@ function showScanDirectoriesDialog(obj)
                 if answer ~= "write"
                     busy = false;
                     if answer == "reload"
-                        id = editingId;
-                        reloadList(id);
-                        k = find(dirs.Id == id, 1);
-                        if isempty(k)
-                            clearForm();
-                        else
-                            loadRow(k);
-                        end
+                        reloadStored(editingId);
                     end
                     setMessage("Nothing was written.", true);
                     return
                 end
-                db.updateScanDirectory(editingId, args{:});
+                % Written only while the row holds what the form was loaded with.
+                written = local_staleChanges(changed, was, v);
+                try
+                    db.updateScanDirectory(editingId, args{:}, ...
+                        Expect=CarasLabDBApp.expectedValues(origRow, string({written.Col})));
+                catch updErr
+                    stale = CarasLabDBApp.tellStale(f, updErr, "directory " + string(editingId), written);
+                    if stale == ""
+                        rethrow(updErr);    % reported below, as any other error
+                    end
+                    busy = false;
+                    if stale == "reload"
+                        reloadStored(editingId);
+                    end
+                    setMessage("Nothing was written.", true);
+                    return
+                end
                 savedId = editingId;
                 done = "Saved directory " + string(savedId) + ".";
             end
@@ -1038,6 +1062,23 @@ function [changed, loadedRow] = local_written(args, orig)
         changed(end+1) = struct("Label", names(k), "Col", cols(k)); %#ok<AGROW>
     end
     loadedRow = struct2table(orig);
+end
+
+function written = local_staleChanges(changed, was, v)
+    %LOCAL_STALECHANGES The fields of LOCAL_WRITTEN by database column, old and new as text.
+    %   WAS is the form as loaded and V as it is now, both parsed.
+    from = ["RootId", "Path", "Layout", "TimeZone", "IntervalMin", "AgeMin", "Mode", ...
+        "Start", "End", "Rig", "PairWith", "Notes"];
+    cols = ["storage_root_id", "relative_path", "layout", "time_zone", "scan_interval_min", ...
+        "min_age_min", "mode", "window_start", "window_end", "rig", "pair_with", "notes"];
+    written = struct("Label", {}, "Old", {}, "New", {}, "Col", {});
+    for i = 1:numel(changed)
+        name = char(changed(i).Col);
+        written(end+1) = struct("Label", changed(i).Label, ...
+            "Old", CarasLabDBApp.formatValue(was.(name)), ...
+            "New", CarasLabDBApp.formatValue(v.(name)), ...
+            "Col", cols(from == string(name))); %#ok<AGROW>
+    end
 end
 
 function [v, problems] = local_parseForm(raw, units, unitMin)

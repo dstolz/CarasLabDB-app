@@ -285,12 +285,19 @@ schema.
   person says so. The confirmation lists the husbandry
   weights already recorded that day, as information. Every edit in place
   (subject, session, colony records and approved numbers, a project's
-  details, roles and links, scan directories) reads the row again after the
-  confirmation and writes nothing when a column about to be written no
-  longer holds what the form was loaded with (`checkUnchanged`,
-  `rowConflicts`). That is not a lock: a change between that read and the
-  write is still overwritten until the client's `update*` methods take the
-  expected values.
+  details, roles and links, scan directories) is sent with the client's
+  `Expect=`: for every column it writes, the value the form was loaded with,
+  made by `CarasLabDBApp.expectedValues` from the row as the getter read it
+  (never from a converted copy, in which NULL and "" look alike), and the
+  database writes only while the row holds them. That is what protects the
+  write; a new edit in place passes it too (`InterfaceTests`). Its refusal
+  (`CarasLabDB:rowChanged`) is shown in one place, `CarasLabDBApp.tellStale`:
+  loaded, held now and typed for each column that differs, Reload form or
+  Keep editing, never a retry without the person. An approved number is
+  expected too where the species has none yet, so the second of two first
+  numbers is refused. Before the confirmation's answer is written the row is
+  also read again (`checkUnchanged`, `rowConflicts`): the early check, which
+  catches most cases with its own message, and protects nothing by itself.
 - **The colony** (database-design.md §3.11): the browse tabs Protocols
   (with `is_expired`, read through `lab.fn_protocol_expired`), Assignments
   (`protocol_assignment_current`, or `protocol_assignment_history` when

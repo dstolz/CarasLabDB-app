@@ -136,9 +136,17 @@ function showSessionEditor(obj, mode, sessionId)
             if ~isempty(accClear)
                 accArgs = [accArgs, {"Clear", accClear}];
             end
+            % The database writes only while the row holds what the form was loaded with.
+            expect = CarasLabDBApp.expectedValues(row, string({accChanges.Col}));
             try
-                obj.Db.updateSession(sessionId, accArgs{:});
+                obj.Db.updateSession(sessionId, accArgs{:}, Expect=expect);
             catch accErr
+                stale = CarasLabDBApp.tellStale(formFig, accErr, "session " + sessionId, accChanges);
+                if stale ~= ""
+                    reloadForm = (stale == "reload");
+                    accepted = reloadForm;
+                    return
+                end
                 uialert(formFig, string(accErr.message), "Save session failed");
                 return
             end
