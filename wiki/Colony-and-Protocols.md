@@ -1,0 +1,67 @@
+# The colony and protocols
+
+Breeder pairs, litters, pups, IACUC protocols and which animal is on which one.
+What the records mean is explained in the
+[CarasLabDB wiki](https://github.com/dstolz/CarasLabDB/wiki/Colony-and-Protocols); the
+forms page changes the same records in a browser.
+
+**Add colony record…** (Ctrl+Shift+B) adds the kind of record of the tab you are
+on. On another tab it asks which. **Edit / Supersede** (Ctrl+D) changes the
+selected one. A date the record does not give is left empty.
+
+## Breeder pairs
+
+On the **Breeder pairs** tab. Give the **Pair code** as the colony writes it, the
+dam and the sire (their subject ids) and the day the pair was set up. When the
+pair is retired, edit it and fill in **Retired on**. The code cannot be changed
+later.
+
+## Litters
+
+On the **Litters** tab. Give the **Litter id**, the pair, the number of the litter
+of that pair, the day it was born, how many pups the record counts, and the
+planned wean date.
+
+## Pups
+
+The lower part of the litter form registers pups. It works for a new litter and,
+with **Edit / Supersede**, for a recorded one.
+
+1. Type **How many**.
+2. Check the ids. They are given in sequence, for example `SUBJ-ID-0123` and
+   `SUBJ-ID-0124`, and cannot be typed.
+3. Fill in sex and birth weight if you know them, and choose the project.
+4. Press **OK**.
+
+Each pup becomes an animal with its birth event. The date of birth and the
+parents come from the litter and its pair. The litter's own pup count is not
+changed.
+
+If someone else registered animals in the meantime, the app gives the next free
+ids and asks you to look again.
+
+## Protocols
+
+On the **Protocols** tab: code, title, description, the day it was approved and the
+last day it is in force. Whether it is expired is worked out by the database.
+
+## Approved numbers
+
+On the **Protocol use** tab, select a row of the protocol and press
+**Edit / Supersede**. Choose the species and give the approved number. A number
+is never removed; a species that is no longer allowed is set to 0. The tab shows
+how many animals were used and how many remain.
+
+## Put an animal on a protocol
+
+On the **Subjects** tab, select the animal and press **Add colony record…**
+(Ctrl+Shift+B). Choose the protocol and, if the record gives it, the date.
+
+To move an animal to another protocol, do the same with the new one. The earlier
+assignment stays in its history.
+
+## Withdraw an assignment
+
+Only for one entered in error. On the **Assignments** tab, select it, press
+**Withdraw…** (Ctrl+Delete) and say why. It stays in the log, marked withdrawn, and
+the assignment before it counts again. A withdrawal is permanent.
