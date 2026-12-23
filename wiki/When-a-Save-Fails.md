@@ -33,11 +33,29 @@ For the husbandry sheet see
 ## Someone else changed it
 
 While your form was open, another person changed a field you were about to write.
-Nothing of yours is written, and the message shows what you started from and what
-it is now.
+Nothing of yours is written. This holds for every record that is changed in place:
+a project with its people and links, an animal, a session, a colony record, an
+approved number and a scan directory. Only the fields you write are compared, so a
+change to another field does not stop your save.
+
+Usually the app sees it before it sends anything, and shows what you started from
+and what it is now:
 
 - **Reload form** shows the current values. What you typed is not kept.
 - **Go back** keeps your form, so that you can compare or copy first.
+
+A change that arrives in the very moment of saving is refused by the database
+itself. The message then starts with *Somebody changed this record while you had it
+open* and shows, for each field that differs, what you started from, what is stored
+now and what you typed:
+
+- **Reload form** shows what is stored. What you typed is dropped.
+- **Keep editing** keeps what you typed in the form. It cannot be saved over the
+  other change until the form is reloaded.
+
+Two people who add the first approved number of a species do not overwrite each
+other either: the second is told. A time in the hour that the clocks repeat in
+autumn can be reported as changed when it was not; reload the form and check it.
 
 ## The connection is lost
 

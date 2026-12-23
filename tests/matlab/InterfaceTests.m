@@ -336,6 +336,25 @@ classdef InterfaceTests < matlab.unittest.TestCase
             end
         end
 
+        function everyEditInPlaceSendsWhatItLoaded(tc)
+            % Every update* call of the client passes Expect=: the database
+            % refuses the write when somebody else changed the row.
+            calls = "db\.(update[A-Z]\w*|setProtocolSpeciesLimit)\([^;]*;";
+            listing = dir(fullfile(InterfaceTests.appFolder(), "*.m"));
+            n = 0;
+            for k = 1:numel(listing)
+                src = InterfaceTests.source(erase(string(listing(k).name), ".m"));
+                % a comment line: "." would run on over line ends, so [^\n]
+                src = regexprep(src, "(?m)^[ \t]*%[^\n]*$", "");
+                found = regexp(src, "(?i)" + calls, "match");
+                for c = reshape(string(found), 1, [])
+                    n = n + 1;
+                    tc.verifySubstring(c, "Expect=", listing(k).name);
+                end
+            end
+            tc.verifyEqual(n, 10, "the calls were found in the source");
+        end
+
         function aFormThatWritesSaysSave(tc)
             % "Save" is pFormDialog's button; only the choice of a new
             % event's type asks for "OK".

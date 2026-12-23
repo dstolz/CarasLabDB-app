@@ -195,9 +195,18 @@ function showSubjectEditor(obj, mode, subjectId)
             if ~isempty(accClear)
                 accArgs = [accArgs, {"Clear", accClear}];
             end
+            % The database writes only while the row holds what the form was loaded with.
+            expect = CarasLabDBApp.expectedValues(row, string({accChanges.Col}));
             try
-                obj.Db.updateSubject(accId, accArgs{:});
+                obj.Db.updateSubject(accId, accArgs{:}, Expect=expect);
             catch accErr
+                stale = CarasLabDBApp.tellStale(formFig, accErr, "subject " + accId, accChanges, ...
+                    Show=@showValue);
+                if stale ~= ""
+                    reloadForm = (stale == "reload");
+                    accepted = reloadForm;
+                    return
+                end
                 if ~obj.pTellRefusal(accErr, formFig)
                     uialert(formFig, string(accErr.message), "Save subject failed");
                 end

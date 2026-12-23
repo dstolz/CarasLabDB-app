@@ -1,5 +1,5 @@
 classdef TagGuiTestsLostAnswer < handle
-    %TAGGUITESTSLOSTANSWER A connection whose next commit is made and whose answer is then lost.
+    %TAGGUITESTSLOSTANSWER A connection on which a test can act in the middle of a save.
     %
     %   conn = TagGuiTestsLostAnswer(db.Connection) stands in for the
     %   database connection of a CarasLabDB (CarasLabDB(Connection=conn, ...)),
@@ -7,6 +7,12 @@ classdef TagGuiTestsLostAnswer < handle
     %   next commit is made for real and then raises, as when the connection
     %   drops before the server's answer arrives: what was written is stored
     %   and the app is told of an error. LoseNext is then false again.
+    %
+    %   While BeforeWrite is a function, it is called once, just before the
+    %   next statement sent with fetch that is no SELECT and holds WriteTo (a
+    %   table's name): what somebody else does between the app's last look at
+    %   a row and its write.
+    %
     %   Closing this connection leaves the real one open: it is the test
     %   fixture's.
     %
@@ -14,6 +20,8 @@ classdef TagGuiTestsLostAnswer < handle
 
     properties
         LoseNext (1,1) logical = false
+        BeforeWrite = []                % a function handle, or []
+        WriteTo (1,1) string = ""
     end
 
     properties (Dependent)
@@ -47,6 +55,12 @@ classdef TagGuiTestsLostAnswer < handle
         end
 
         function T = fetch(obj, sql)
+            if ~isempty(obj.BeforeWrite) && contains(sql, obj.WriteTo) ...
+                    && ~startsWith(strtrim(string(sql)), "SELECT")
+                act = obj.BeforeWrite;
+                obj.BeforeWrite = [];
+                act();
+            end
             T = fetch(obj.Real, sql);
         end
 

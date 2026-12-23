@@ -12,9 +12,11 @@ function answer = checkUnchanged(fig, what, loaded, readFcn, changes, opts)
 %       "back"   - write nothing and keep the form: the person chose so, the
 %                  row is gone, or it could not be read.
 %
-%   This is not a lock: a change made between this read and the write that
-%   follows it is still overwritten. Closing that gap takes an expected-value
-%   argument in the client's update methods.
+%   This is the early, friendly check, made before anything is sent. It does
+%   not protect the write: a change can follow this read. What protects it is
+%   the update's Expect= (CarasLabDBApp.expectedValues), compared by the
+%   database in the statement that writes and shown by
+%   CarasLabDBApp.tellStale.
 %
 %   Name=Value:
 %       Show - @(col, value) giving the value as the person knows it (a
