@@ -344,7 +344,8 @@ classdef InterfaceTests < matlab.unittest.TestCase
             n = 0;
             for k = 1:numel(listing)
                 src = InterfaceTests.source(erase(string(listing(k).name), ".m"));
-                src = regexprep(src, "(?m)^\s*%.*$", "");
+                % a comment line: "." would run on over line ends, so [^\n]
+                src = regexprep(src, "(?m)^[ \t]*%[^\n]*$", "");
                 found = regexp(src, "(?i)" + calls, "match");
                 for c = reshape(string(found), 1, [])
                     n = n + 1;
