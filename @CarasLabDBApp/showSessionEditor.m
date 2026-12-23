@@ -89,7 +89,7 @@ function showSessionEditor(obj, mode, sessionId)
     savedId = sessionId;
     reloadForm = false;         % someone else changed it: open the form again
 
-    res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept);
+    res = CarasLabDBApp.pFormDialog(titleText, fields, headerText, @accept, [], 0, "app.session");
     if ~res.OK, return; end
     if reloadForm
         obj.showSessionEditor(mode, sessionId);

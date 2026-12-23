@@ -70,6 +70,7 @@ function d = local_defaults()
     d.LastSql      = "SELECT * FROM lab.subject_current;";
     d.LastTagFilter = "";                % Tags field, e.g. "stage:raw -qc:fail"
     d.ScanDialogGeometry = [];           % scan directories dialog: [x y w h] or [] -> centered
+    d.Help = struct("Enabled", true, "BaseURL", "");     % online help (helpSettings)
     d.Transfer = struct( ...             % Copy or move files (showFileTransferDialog)
         "Geometry", [], "Recursive", true, "KeepSubfolders", true, "Regex", false, ...
         "IgnoreCase", true, "Pattern", "", "Tags", "", "Mode", "copy", ...

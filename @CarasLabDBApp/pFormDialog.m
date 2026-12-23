@@ -1,4 +1,4 @@
-function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight)
+function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic)
 %PFORMDIALOG Generic modal form; returns entered values keyed by spec.Key.
 %
 %   out = CarasLabDBApp.pFormDialog(titleText, specs) builds a scrollable modal
@@ -29,6 +29,10 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
 %   [v, problem] = READFCN() reads it when the user presses OK. A PROBLEM
 %   that is not "" is shown like an unreadable field's; V is given to
 %   ACCEPTFCN as values.Extra.
+%
+%   out = CarasLabDBApp.pFormDialog(titleText, specs, headerText, acceptFcn,
+%   extraFcn, extraHeight, topic) names the help page of the form (F1, Help),
+%   a topic of wiki/help-topics.json; the default is the page on forms.
 %
 %   Each spec element:
 %       Key      - identifier used as the output struct field
@@ -66,6 +70,7 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
         acceptFcn = []                  % function handle: accepted = f(values, formFig)
         extraFcn = []                   % function handle: readFcn = f(panel)
         extraHeight (1,1) double = 0    % of the section it builds, in pixels
+        topic (1,1) string = "app.forms"    % its help page (CarasLabDBApp.openHelp)
     end
 
     out = struct("OK", false, "Values", struct());
@@ -127,12 +132,15 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
         readExtra = extraFcn(extraPanel);
     end
 
-    brow = uigridlayout(outer, [1 4]);
-    brow.ColumnWidth = {'1x', 80, 100, 100};
+    brow = uigridlayout(outer, [1 5]);
+    brow.ColumnWidth = {'1x', 98, 74, 100, 100};
     brow.Padding = [0 0 0 0];
     uilabel(brow, "Text", "");
-    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "form")), "help");
+    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "form")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(brow, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp(topic, f)), "help");
     uibutton(brow, "Text", "Cancel", "Tooltip", "Cancel (Esc)", ...
         "ButtonPushedFcn", @(~,~) onCancel());
     okTip = "Save (Ctrl+S";
@@ -157,6 +165,8 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "form");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp(topic, f);
         elseif key == "s" && ctrl
             onOk();
         elseif key == "escape"

@@ -111,13 +111,16 @@ function saved = showFileDispositionDialog(obj, artifactId)
         "Placeholder", "e.g. removed by the clean-up after the copy on the NAS was checked");
     noteTa.Layout.Column = [1 2];
 
-    foot = uigridlayout(g, [1 4]);
+    foot = uigridlayout(g, [1 5]);
     foot.Layout.Column = [1 2];
-    foot.ColumnWidth = {'1x', 80, 100, 100};
+    foot.ColumnWidth = {'1x', 98, 74, 100, 100};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "");
-    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
-        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "disposition")), "help");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "disposition")), "keyboard");
+    CarasLabDBApp.withIcon(uibutton(foot, "Text", "Help", ...
+        "Tooltip", "More about this window, in the web browser (F1)", ...
+        "ButtonPushedFcn", @(~,~) CarasLabDBApp.openHelp("app.files.disposition", f)), "help");
     uibutton(foot, "Text", "Cancel", "Tooltip", "Cancel: nothing is written (Esc)", ...
         "ButtonPushedFcn", @(~,~) uiresume(f));
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Save", "FontWeight", "bold", ...
@@ -142,6 +145,8 @@ function saved = showFileDispositionDialog(obj, artifactId)
         if ctrl && (ismember(key, ["slash", "questionmark", "help"]) || ...
                 string(e.Character) == "?")
             CarasLabDBApp.showShortcutHelp(f, "disposition");
+        elseif key == "f1"
+            CarasLabDBApp.openHelp("app.files.disposition", f);
         elseif key == "escape"
             uiresume(f);
         elseif key == "s" && ctrl

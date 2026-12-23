@@ -131,7 +131,9 @@ classdef (SharedTestFixtures = {LabScratchDb}) AppGallery < matlab.unittest.Test
         end
         function shortcutHelp(tc)
             CarasLabDBApp.showShortcutHelp(tc.App.Fig, "main");
-            AppGallery.capture(tc.App.Fig, "05-shortcut-help");
+            list = findall(groot, "Type", "figure", "Tag", CarasLabDBApp.ShortcutsTag);
+            closer = onCleanup(@() delete(list(isvalid(list))));
+            AppGallery.capture(list(1), "05-shortcut-help");
         end
         function subjectEditor(tc)
             w = AppGallery.world();

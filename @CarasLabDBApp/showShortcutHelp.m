@@ -24,6 +24,11 @@ function showShortcutHelp(fig, context)
 %   Every window binds Ctrl+? to this method, so the lists have to live in one
 %   place; kept apart they drift out of step with the callbacks they document.
 %
+%   The list is shown in a window of its own (Tag CarasLabDBApp.ShortcutsTag),
+%   as a table of two columns: the keys, and what they do
+%   (CarasLabDBApp.shortcutRows). It is over the window it belongs to and
+%   closes with Close, Enter or Esc; nothing waits for it.
+%
 %   See also CARASLABDBAPP, CARASLABDBAPP/BUILDUI, CARASLABDBAPP/PFORMDIALOG.
 
     arguments
@@ -257,6 +262,45 @@ function showShortcutHelp(fig, context)
             lines = strings(0, 1);
     end
 
-    lines = [lines; "Ctrl+?           Show this list"];
-    uialert(fig, strjoin(lines, newline), "Keyboard shortcuts", "Icon", "info");
+    lines = [lines; "F1               More about this window, in the web browser"; ...
+        "Ctrl+?           Show this list"];
+    rows = CarasLabDBApp.shortcutRows(lines(1:end - 2), lines(end - 1:end));
+
+    % A window of its own with the list as a table of two columns: an alert
+    % is too narrow for it, and breaks each line where it likes.
+    delete(findall(groot, "Type", "figure", "Tag", CarasLabDBApp.ShortcutsTag));
+    width = 780;
+    height = min(660, 96 + 23 * size(rows, 1));
+    at = fig.Position;
+    place = [at(1) + (at(3) - width) / 2, at(2) + (at(4) - height) / 2, width, height];
+    f = uifigure("Name", "Keyboard shortcuts", "Position", place, "WindowStyle", "modal", ...
+        "Tag", CarasLabDBApp.ShortcutsTag);
+    g = uigridlayout(f, [2 1], "RowHeight", {'1x', 30}, "Padding", [12 12 12 12], "RowSpacing", 10);
+    list = uitable(g, "Data", cellstr(rows), "ColumnName", {'Keys', 'What they do'}, ...
+        "RowName", {}, "ColumnEditable", false, "ColumnSortable", false, ...
+        "ColumnWidth", {150, '1x'}, "Tag", "shortcuts");
+    foot = uigridlayout(g, [1 2], "ColumnWidth", {'1x', 110}, "Padding", [0 0 0 0]);
+    uilabel(foot, "Text", "");
+    done = uibutton(foot, "Text", "Close", "Tooltip", "Close this list (Esc)", ...
+        "ButtonPushedFcn", @(~, ~) closeList(f));
+    f.KeyPressFcn = @(~, e) closeOnEsc(f, e);
+    list.KeyPressFcn = @(~, e) closeOnEsc(f, e);
+    try
+        focus(done);                % Enter then closes the list, as it did the alert
+    catch
+        % a button that cannot take the focus changes nothing else
+    end
+end
+
+function closeOnEsc(f, e)
+%CLOSEONESC Esc, or Ctrl+? again, closes the list.
+    if strcmp(e.Key, "escape") || (ismember("control", e.Modifier) && strcmp(e.Key, "slash"))
+        closeList(f);
+    end
+end
+
+function closeList(f)
+    if isvalid(f)
+        delete(f);
+    end
 end

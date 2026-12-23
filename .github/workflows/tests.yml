@@ -48,6 +48,11 @@ jobs:
       - name: The script that prints screens into the log
         run: python3 tests/check_screen_to_log.py
 
+      - name: The wiki against the app's windows, labels and shortcuts
+        run: |
+          python3 tests/check_wiki.py
+          python3 tests/check_wiki.py --self-test
+
   # MathWorks actions license MATLAB and the Database Toolbox without a token
   # because the repository is public; a private repository would need a batch
   # licensing token in MLM_LICENSE_TOKEN. The GUI tests open uifigures, which
