@@ -3,7 +3,7 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
 %
 %   n = showArtifactCopyDialog(obj, artifactId)
 %
-%   Opened by "Copy of…" (Ctrl+Shift+C) on the Artifacts tab, for the
+%   Opened by "Copy of…" (Ctrl+Shift+C) on the Files tab, for the
 %   selected artifact. The window "Copies of a file" shows:
 %     * the file: its place, animal, size and checksum;
 %     * what CarasLabDB records about its copies (lab.artifact_copy, through

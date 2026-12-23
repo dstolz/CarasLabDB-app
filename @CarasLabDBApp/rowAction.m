@@ -155,7 +155,7 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
 end
 
 function s = local_artifactsOnly(enabled)
-    %LOCAL_ARTIFACTSONLY The end of a file action's tooltip off the Artifacts tab.
+    %LOCAL_ARTIFACTSONLY The end of a file action's tooltip off the Files tab.
     s = "";
     if ~enabled
         s = ". Select a file on the Files tab first";

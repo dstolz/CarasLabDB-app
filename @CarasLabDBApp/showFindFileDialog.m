@@ -6,7 +6,7 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
 %   n = showFindFileDialog(obj, artifactIds, findings, MountPath=p, SearchFolder=d)
 %
 %   Opened by "Find this file" in the file-location window
-%   (CARASLABDBAPP/SHOWFILEACCESSDIALOG, Ctrl+O on the Artifacts tab) and by
+%   (CARASLABDBAPP/SHOWFILEACCESSDIALOG, Ctrl+O on the Files tab) and by
 %   Find files… (Ctrl+F) in the integrity report. ARTIFACTIDS are artifact
 %   rows; FINDINGS, when given, is the integrity finding about each (shown
 %   until a search is run). MountPath= (where the file's storage root is on

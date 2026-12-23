@@ -1838,7 +1838,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         end
 
         function copiesWindowMarksAFileACopyOfAnother(tc)
-            % Copy of… (Ctrl+Shift+C) on the Artifacts tab: the other current
+            % Copy of… (Ctrl+Shift+C) on the Files tab: the other current
             % records of the same bytes at other places are listed (not one
             % of other bytes); marking asks first, writes one copy record
             % (the selected file a copy of the chosen one, with the note),

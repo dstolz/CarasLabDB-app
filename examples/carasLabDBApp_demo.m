@@ -28,7 +28,7 @@ db = CarasLabDB( ...
 app = startCarasLabDBApp(db);   %#ok<NASGU>
 
 %% What you can do in the window
-%  * Browse Projects / Subjects / Sessions / Events / Artifacts and the colony's
+%  * Browse Projects / Subjects / Sessions / Events / Files and the colony's
 %    tabs in sortable tables.
 %  * The actions are in three rows above the tabs: Add (a project, a subject,
 %    a session, an event, a colony record; the day's husbandry), Selected row

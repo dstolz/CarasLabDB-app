@@ -24,7 +24,7 @@ function saved = showFileDispositionDialog(obj, artifactId)
 %   the file's state, and the message is shown as it comes. SAVED is true
 %   when a disposition was written.
 %
-%   Opened from the Artifacts tab and from the integrity report (File disposition…).
+%   Opened from the Files tab and from the integrity report (File disposition…).
 %   To look for a missing file by its checksum and record where it moved,
 %   use Find files… in the integrity report (SHOWFINDFILEDIALOG).
 %
