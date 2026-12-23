@@ -434,7 +434,8 @@ classdef CarasLabDBApp < handle
             for col = reshape(string(columns), 1, [])
                 kinds(end+1) = CarasLabDBApp.referenceColumn(tabKey, col); %#ok<AGROW>
             end
-            for kind = unique(kinds(strlength(kinds) > 0))
+            % a row, also when empty: a 0-by-1 would run the loop once
+            for kind = reshape(unique(kinds(strlength(kinds) > 0)), 1, [])
                 try
                     switch kind
                         case "project"
