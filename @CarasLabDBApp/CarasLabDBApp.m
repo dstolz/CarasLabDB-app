@@ -23,7 +23,8 @@ classdef CarasLabDBApp < handle
 %   a pair, a litter (with its pups) or a protocol, set a protocol's approved number per
 %   species, put a subject on a protocol and withdraw an assignment entered
 %   in error (Add colony record…, Ctrl+Shift+B; Edit, Ctrl+D; Withdraw,
-%   Ctrl+Delete);
+%   Ctrl+Delete), except while these records are entered in the lab's master
+%   log, which the window then says above the tabs;
 %   list the NAS directories that
 %   are searched for new files, and how often (Ctrl+Shift+D; editable by the
 %   schema owner or a login granted it); export any filtered table to the base
@@ -63,6 +64,7 @@ classdef CarasLabDBApp < handle
         TabKeys string = strings(1,0)   % ordered browse-tab keys
         DisplaySel struct = struct()    % per tab: DisplaySelection of the last selection event
         Capped  struct = struct()       % per tab: true when the last query hit RowLimit
+        ColonyEntry string = "database" % where colony records are entered (pReadColonyEntry)
         BadgeDir string = ""            % folder of this app's project badge files ("" until used)
         BadgeFiles = []                 % containers.Map: project_id -> badge file ("" if unreadable)
     end
@@ -129,10 +131,11 @@ classdef CarasLabDBApp < handle
         ok = openHelp(topic, fig)
         s = helpSettings(opts)
         b = withIcon(b, name)
-        [enabled, tip, label] = rowAction(action, entity)
+        [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
+        [offered, why] = colonyOffers(enteredIn, action, what)
+        s = refusalText(message)
         [action, v] = fieldChange(f, raw, isEdit, opts)
         [v, err] = parseNumber(txt)
-        [ids, problem] = pupIds(highest, n)
         [band, pctText] = weightBand(weightText, baselineText)
         t = wallClockTime(day, hh, mm, opts)
         a = fileAccess(mount, rel, opts)
@@ -187,6 +190,7 @@ classdef CarasLabDBApp < handle
                 obj.OwnsDb = true;
             end
 
+            obj.pReadColonyEntry();
             obj.buildUI();
             obj.refreshActiveTab();
         end
@@ -445,7 +449,10 @@ classdef CarasLabDBApp < handle
             %ONRELOAD Refresh (Ctrl+R): read the tab again, project badges too.
             %   A badge is read once per app session (pProjectBadgeFiles);
             %   the owner may give a project another one, which this reads.
+            %   So is where colony records are entered now.
             obj.pClearBadges();
+            obj.pReadColonyEntry();
+            obj.pUpdateActions();
             obj.refreshActiveTab();
         end
 
@@ -531,17 +538,86 @@ classdef CarasLabDBApp < handle
 
         function pUpdateActions(obj)
             %PUPDATEACTIONS Fit the tab-dependent buttons to the tab shown (CarasLabDBApp.rowAction).
+            %   And to where colony records are entered, with the notice above
+            %   the tabs while that is the master log.
             d = obj.pCurrentTabDef();
             entity = "";
             if ~isempty(d), entity = string(d.Entity); end
             names = fieldnames(obj.UI.Actions);
             for k = 1:numel(names)
-                [enabled, tip, label] = CarasLabDBApp.rowAction(names{k}, entity);
+                [enabled, tip, label] = CarasLabDBApp.rowAction(names{k}, entity, obj.ColonyEntry);
                 b = obj.UI.Actions.(names{k});
                 b.Text = label;
                 b.Tooltip = tip;
                 b.Enable = matlab.lang.OnOffSwitchState(enabled);
             end
+            closed = obj.ColonyEntry == "master_log";
+            obj.UI.Notice.Visible = matlab.lang.OnOffSwitchState(closed);
+            if closed
+                obj.UI.NoticeGrid.RowHeight = {38, '1x'};
+            else
+                obj.UI.NoticeGrid.RowHeight = {0, '1x'};
+            end
+        end
+
+        function pReadColonyEntry(obj)
+            %PREADCOLONYENTRY Ask where colony records are entered: "database" or "master_log".
+            %   Read when the app opens, at Refresh (Ctrl+R) and after a
+            %   refusal (pTellRefusal). When it cannot be read, what was
+            %   known stays: the database refuses what it must in any case.
+            try
+                obj.ColonyEntry = obj.Db.getColonyEntry();
+            catch
+            end
+        end
+
+        function closed = pEnteredElsewhere(obj, action, alertTitle)
+            %PENTEREDELSEWHERE Whether ACTION is not offered on the tab shown until cut-over; an alert if so.
+            %   ACTION is CarasLabDBApp.rowAction's. For the shortcuts: the
+            %   button is disabled then, and its tooltip gives the same reason.
+            d = obj.pCurrentTabDef();
+            entity = "";
+            if ~isempty(d), entity = string(d.Entity); end
+            [~, ~, ~, why] = CarasLabDBApp.rowAction(action, entity, obj.ColonyEntry);
+            closed = strlength(why) > 0;
+            if closed
+                uialert(obj.Fig, why, alertTitle);
+            end
+        end
+
+        function told = pTellRefusal(obj, ME, fig, more)
+            %PTELLREFUSAL Show a refusal the database explains to a person, as one alert on FIG.
+            %   TOLD is true when ME is one of these; the caller then says
+            %   nothing more and keeps its form open. Nothing was written.
+            %     CarasLabDB:colonyInMasterLog  colony records are entered in
+            %         the master log. That may have changed while the window
+            %         was open, so it is read again for the main window.
+            %     CarasLabDB:entryWithdrawn     a withdrawn form entry takes
+            %         no correction.
+            %   MORE is added below the database's words.
+            arguments
+                obj (1,1) CarasLabDBApp
+                ME (1,1) MException
+                fig (1,1) matlab.ui.Figure
+                more (1,1) string = ""
+            end
+            told = true;
+            switch string(ME.identifier)
+                case "CarasLabDB:colonyInMasterLog"
+                    alertTitle = "Entered in the master log";
+                    obj.pReadColonyEntry();
+                    obj.pUpdateActions();
+                case "CarasLabDB:entryWithdrawn"
+                    alertTitle = "Entry withdrawn";
+                otherwise
+                    told = false;
+                    return
+            end
+            text = CarasLabDBApp.refusalText(ME.message);
+            if strlength(more) > 0
+                text = text + newline + newline + more;
+            end
+            uialert(fig, text, alertTitle);
         end
 
         function onHelp(obj, ~, ~)
@@ -567,7 +643,10 @@ classdef CarasLabDBApp < handle
         function onAddMenu(obj, entity)
             switch entity
                 case "event",   obj.showEventEditor("add", "", "");
-                case "subject", obj.showSubjectEditor("add", "");
+                case "subject"
+                    if ~obj.pEnteredElsewhere("subject", "Add subject")
+                        obj.showSubjectEditor("add", "");
+                    end
                 case "session", obj.showSessionEditor("add", "");
                 case "project", obj.showProjectEditor("add", "");
             end
@@ -575,6 +654,9 @@ classdef CarasLabDBApp < handle
 
         function onEditSelected(obj, ~, ~)
             %ONEDITSELECTED Edit (project, subject, session) or supersede (event) the selected row.
+            if obj.pEnteredElsewhere("edit", "Edit")
+                return
+            end
             [d, id] = obj.pRequireSelection("Edit", "Editing is not available on this tab.");
             if ismissing(id)
                 return
@@ -631,6 +713,9 @@ classdef CarasLabDBApp < handle
             d = obj.pCurrentTabDef();
             if ~isempty(d) && d.Entity == "assignment"
                 % the protocol log's own withdrawal, with its reason
+                if obj.pEnteredElsewhere("retract", "Withdraw an assignment")
+                    return
+                end
                 [~, id] = obj.pRequireSelection("Withdraw an assignment", "Select a row first.");
                 if ~ismissing(id)
                     obj.showColonyEditor("withdraw", "edit", id);
@@ -730,6 +815,10 @@ classdef CarasLabDBApp < handle
             %   the selected row's protocol. Assignments: put a subject on a
             %   protocol. Subjects: put the selected subject on one. Breeder
             %   pairs / Litters: a pair / a litter. Elsewhere it asks which.
+            %   Until cut-over only the approved number is offered.
+            if obj.pEnteredElsewhere("colony", "Add colony record")
+                return
+            end
             d = obj.pCurrentTabDef();
             entity = "";
             if ~isempty(d), entity = d.Entity; end

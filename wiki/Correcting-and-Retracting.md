@@ -28,6 +28,9 @@ ticked, and is grey without it.
 Only the newest version of an event can be corrected. If someone corrected it
 already, the app says so.
 
+A birth or an endpoint is neither corrected nor retracted here
+[while the master log is in use](Colony-and-Protocols#while-the-master-log-is-in-use).
+
 ## Retract
 
 1. Select the row on the **Events** or **Artifacts** tab and press **Retract…**
@@ -46,5 +49,9 @@ Untick **Active only**, select the retracted event and press
 **Edit / Supersede** (Ctrl+D). The correction is a current event again. If you
 change nothing, the app offers to restore it as it was.
 
-Form entries (type observation) are corrected and withdrawn on the forms page: see
+A form entry (type observation) is different: once withdrawn it stays withdrawn,
+and the app does not open it for a correction. If the session should stand after
+all, enter it as a new entry.
+
+Form entries are corrected and withdrawn on the forms page: see
 [Correcting and withdrawing an entry](https://github.com/dstolz/CarasLabDB/wiki/Correcting-and-Withdrawing).

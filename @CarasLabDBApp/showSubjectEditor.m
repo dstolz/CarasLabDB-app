@@ -22,6 +22,10 @@ function showSubjectEditor(obj, mode, subjectId)
 %   if the fields to be written still hold what the form was loaded with
 %   (CarasLabDBApp.checkUnchanged).
 %
+%   While colony records are entered in the lab's master log, the fields of a
+%   recorded subject that it holds are shown and not editable, with the
+%   reason (CarasLabDBApp.colonyOffers); the others are edited as ever.
+%
 %   See also CARASLABDBAPP/PFORMDIALOG, CARASLABDBAPP/FIELDCHANGE,
 %   CARASLABDBAPP/CONFIRMCHANGES, CARASLABDB/ADDSUBJECT,
 %   CARASLABDB/UPDATESUBJECT.
@@ -106,6 +110,19 @@ function showSubjectEditor(obj, mode, subjectId)
         end
         titleText = "Edit subject " + subjectId;
         headerText = "subject " + subjectId;
+        held = strings(1, 0);       % what is entered in the master log until cut-over
+        for i = 1:numel(fields)
+            [offered, why] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "field", fields(i).Col);
+            if ~offered
+                fields(i).Editable = false;
+                fields(i).Why = why;
+                held(end+1) = fields(i).Label; %#ok<AGROW>
+            end
+        end
+        if ~isempty(held)
+            headerText = headerText + newline + strjoin(held, ", ") + ": entered in the " + ...
+                "master log until cut-over, and copied in from it. The other fields can be changed.";
+        end
     else
         idx = find([fields.Key] == "Sex", 1);
         fields(idx).Value = "U";
@@ -181,7 +198,9 @@ function showSubjectEditor(obj, mode, subjectId)
             try
                 obj.Db.updateSubject(accId, accArgs{:});
             catch accErr
-                uialert(formFig, string(accErr.message), "Save subject failed");
+                if ~obj.pTellRefusal(accErr, formFig)
+                    uialert(formFig, string(accErr.message), "Save subject failed");
+                end
                 return
             end
             saved = "updated";
@@ -197,7 +216,9 @@ function showSubjectEditor(obj, mode, subjectId)
             try
                 obj.Db.addSubject("SubjectId", accId, accArgs{:});
             catch accErr
-                uialert(formFig, string(accErr.message), "Save subject failed");
+                if ~obj.pTellRefusal(accErr, formFig)
+                    uialert(formFig, string(accErr.message), "Save subject failed");
+                end
                 return
             end
             saved = "added";
@@ -294,7 +315,7 @@ function s = local_spec(key, col, label, type, choices, icons)
     s = struct("Key", string(key), "Arg", string(key), "Col", string(col), ...
         "Label", string(label), "Type", string(type), ...
         "Choices", string(choices), "Value", string(missing), "Editable", true, ...
-        "Placeholder", "", "ChoiceIcons", icons);
+        "Placeholder", "", "ChoiceIcons", icons, "Why", "");
 end
 
 % ---- dropdown label <-> key mapping ------------------------------------------

@@ -46,6 +46,11 @@ function showColonyEditor(obj, kind, mode, key)
 %   Whether a protocol has expired is the database's answer
 %   (lab.fn_protocol_expired), shown as getProtocols gives it.
 %
+%   Until the lab's cut-over all but "limit" is entered in its master log; the
+%   main window then does not open the others (CarasLabDBApp.rowAction). If
+%   the database refuses one for that reason while its form is open, it is
+%   said in the database's words and the form stays (pTellRefusal).
+%
 %   See also CARASLABDBAPP/PFORMDIALOG, CARASLABDBAPP/FIELDCHANGE,
 %   CARASLABDBAPP/CONFIRMCHANGES, CARASLABDB/ADDBREEDERPAIR,
 %   CARASLABDB/UPDATELITTER, CARASLABDB/SETPROTOCOLSPECIESLIMIT,
@@ -270,7 +275,9 @@ function local_record(obj, kind, isEdit, key)
                 saved = "added";
             end
         catch err
-            uialert(formFig, string(err.message), "Save " + what + " failed");
+            if ~obj.pTellRefusal(err, formFig)
+                uialert(formFig, string(err.message), "Save " + what + " failed");
+            end
             return
         end
         accepted = true;
@@ -289,9 +296,16 @@ function local_record(obj, kind, isEdit, key)
         try
             db.addLitterPups(key, pups.Table, pups.Args{:}, ProjectId=pups.ProjectId);
         catch err
-            text = "No pup was registered: " + string(err.message);
+            alsoSaved = "";
             if saved ~= ""
-                text = text + newline + newline + "The changes of the litter itself are saved.";
+                alsoSaved = "The changes of the litter itself are saved.";
+            end
+            if obj.pTellRefusal(err, formFig, alsoSaved)
+                return
+            end
+            text = "No pup was registered: " + string(err.message);
+            if alsoSaved ~= ""
+                text = text + newline + newline + alsoSaved;
             end
             uialert(formFig, text, "Register pups");
             return
@@ -501,7 +515,10 @@ function local_assign(obj, subjectId)
         try
             id = db.assignProtocol(sid, code, opts{:});
         catch err
-            uialert(formFig, string(err.message), "Assign a protocol"); return
+            if ~obj.pTellRefusal(err, formFig)
+                uialert(formFig, string(err.message), "Assign a protocol");
+            end
+            return
         end
         done = sid + " is on " + code + " now (assignment " + string(id) + ").";
         accepted = true;
@@ -565,7 +582,10 @@ function local_withdraw(obj, assignmentId)
         try
             db.withdrawProtocolAssignment(id, reason);
         catch err
-            uialert(formFig, string(err.message), "Withdraw an assignment"); return
+            if ~obj.pTellRefusal(err, formFig)
+                uialert(formFig, string(err.message), "Withdraw an assignment");
+            end
+            return
         end
         done = true;
         accepted = true;

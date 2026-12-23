@@ -50,14 +50,14 @@ function buildUI(obj)
     icon(uibutton(ab, "Text", "Add Project", ...
         "Tooltip", "Add a project, with its people and links (Ctrl+Shift+P)", ...
         "ButtonPushedFcn", @(~,~) obj.onAddMenu("project")), "addproject");
-    icon(uibutton(ab, "Text", "Add Subject", "Tooltip", "Add a subject (Ctrl+Shift+S)", ...
+    obj.UI.Actions = struct();      % the buttons that depend on the tab (pUpdateActions)
+    obj.UI.Actions.subject = icon(uibutton(ab, "Text", "Add Subject", ...
         "ButtonPushedFcn", @(~,~) obj.onAddMenu("subject")), "addsubject");
     icon(uibutton(ab, "Text", "Add Session", "Tooltip", "Add a session (Ctrl+Shift+N)", ...
         "ButtonPushedFcn", @(~,~) obj.onAddMenu("session")), "addsession");
     icon(uibutton(ab, "Text", "Add Event", ...
         "Tooltip", "Add an event: surgery, recording, behavior, … (Ctrl+Shift+E)", ...
         "ButtonPushedFcn", @(~,~) obj.onAddMenu("event")), "addevent");
-    obj.UI.Actions = struct();      % the buttons that depend on the tab (pUpdateActions)
     obj.UI.Actions.colony = icon(uibutton(ab, "Text", "Add colony record…", ...
         "ButtonPushedFcn", @(s,e) obj.onColonyAdd(s,e)), "addcolony");
     local_rule(ab);
@@ -209,8 +209,22 @@ function buildUI(obj)
         "ButtonPushedFcn", @(s,e) obj.onClearFilters(s,e)), "clear");
 
     % ---- tab group with browse tabs ----------------------------------------
-    tg = uitabgroup(body);
-    tg.Layout.Row = 1; tg.Layout.Column = 2;
+    % Above the tabs, a notice while colony records are entered in the lab's
+    % master log and not here; without it its row has no height (pUpdateActions).
+    right = uigridlayout(body, [2 1]);
+    right.Layout.Row = 1; right.Layout.Column = 2;
+    right.RowHeight = {0, '1x'};
+    right.ColumnWidth = {'1x'};
+    right.RowSpacing = 0;
+    right.Padding = [0 0 0 0];
+    obj.UI.NoticeGrid = right;
+    obj.UI.Notice = uilabel(right, "Tag", "colony:notice", "WordWrap", "on", "Visible", "off", ...
+        "Text", "Until cut-over, colony records (animals, pairs, litters, protocols, births, " + ...
+            "endpoints) are entered in the master log and copied in from it. The approved " + ...
+            "numbers are still set here: Protocol use tab.", ...
+        "FontColor", [0.30 0.22 0], "BackgroundColor", [1 0.96 0.80]);
+    tg = uitabgroup(right);
+    tg.Layout.Row = 2; tg.Layout.Column = 1;
     tg.SelectionChangedFcn = @(s,e) obj.onTabChanged(s,e);
     obj.UI.TabGroup = tg;
 

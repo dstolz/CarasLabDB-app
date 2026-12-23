@@ -9,6 +9,27 @@ forms page changes the same records in a browser.
 on. On another tab it asks which. **Edit / Supersede** (Ctrl+D) changes the
 selected one. A date the record does not give is left empty.
 
+## While the master log is in use
+
+The lab's master log, a Google Sheet, can be the place where colony records are
+entered; the database then has a copy of it. The main window says so in a line
+above the tabs. Until the lab ends this (the cut-over), the database refuses these
+entries, and the app does not offer them:
+
+- a new animal, also as a pup, and an animal's project, sex, date of birth and
+  notes;
+- breeder pairs, litters and protocols, and which protocol an animal is on;
+- births and endpoints: adding, correcting and retracting them;
+- the variables *marking*, *lab member*, *slide box* and *housed with which
+  non-littermates* of an animal, and *data log number* of a project.
+
+Enter them in the master log. They are here after the next copy:
+[The master log during the transition](https://github.com/dstolz/CarasLabDB/wiki/Master-Log-for-Members).
+
+Everything else is entered here as usual, the
+[approved numbers](#approved-numbers) too. If the window still shows the line
+after the cut-over, press **Refresh** (Ctrl+R).
+
 ## Breeder pairs
 
 On the **Breeder pairs** tab. Give the **Pair code** as the colony writes it, the
@@ -28,8 +49,8 @@ The lower part of the litter form registers pups. It works for a new litter and,
 with **Edit / Supersede**, for a recorded one.
 
 1. Type **How many**.
-2. Check the ids. They are given in sequence, for example `SUBJ-ID-0123` and
-   `SUBJ-ID-0124`, and cannot be typed.
+2. Check the ids. The database gives the next ones in sequence, for example
+   `SUBJ-ID-0123` and `SUBJ-ID-0124`, and they cannot be typed.
 3. Fill in sex and birth weight if you know them, and choose the project.
 4. Press **OK**.
 
@@ -37,8 +58,8 @@ Each pup becomes an animal with its birth event. The date of birth and the
 parents come from the litter and its pair. The litter's own pup count is not
 changed.
 
-If someone else registered animals in the meantime, the app gives the next free
-ids and asks you to look again.
+If someone else registered animals in the meantime, the app shows the ids that
+are next now and asks you to look again.
 
 ## Protocols
 
