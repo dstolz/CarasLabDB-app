@@ -234,10 +234,23 @@ function local_record(obj, kind, isEdit, key)
                     accepted = reloadForm;
                     return
                 end
-                switch kind
-                    case "pair",   db.updateBreederPair(key, args{:}, Clear=clearCols);
-                    case "litter", db.updateLitter(key, args{:}, Clear=clearCols);
-                    otherwise,     db.updateProtocol(key, args{:}, Clear=clearCols);
+                % The database writes only while the row holds what the form was loaded with.
+                expect = CarasLabDBApp.expectedValues(row, string({changes.Col}));
+                try
+                    switch kind
+                        case "pair",   db.updateBreederPair(key, args{:}, Clear=clearCols, Expect=expect);
+                        case "litter", db.updateLitter(key, args{:}, Clear=clearCols, Expect=expect);
+                        otherwise,     db.updateProtocol(key, args{:}, Clear=clearCols, Expect=expect);
+                    end
+                catch err
+                    stale = CarasLabDBApp.tellStale(formFig, err, what + " " + key, changes, ...
+                        Show=@showValue);
+                    if stale == ""
+                        rethrow(err);       % reported below, as any other error
+                    end
+                    reloadForm = (stale == "reload");
+                    accepted = reloadForm;
+                    return
                 end
                 saved = "updated";
                 if ~isempty(pups)
@@ -398,12 +411,20 @@ function local_limit(obj, code)
                 return
             end
         end
-        changed = struct("Label", "Approved number of " + sp, "Col", "approved_n");
+        % What was loaded, as read: NaN where the species has no number yet.
+        loadedRow = local_limitRow(U, sp);
+        was = "(no number yet)";
+        if ~isnan(loadedRow.approved_n), was = string(loadedRow.approved_n); end
+        changed = struct("Label", "Approved number of " + sp, "Col", "approved_n", ...
+            "Old", was, "New", string(n));
         if strlength(note) > 0 || values.RemoveNote
-            changed(2) = struct("Label", "Note", "Col", "limit_note");
+            newNote = CarasLabDBApp.formatValue(note);
+            if values.RemoveNote, newNote = "(cleared)"; end
+            changed(2) = struct("Label", "Note", "Col", "limit_note", ...
+                "Old", CarasLabDBApp.formatValue(loadedRow.limit_note), "New", newNote);
         end
         answer = CarasLabDBApp.checkUnchanged(formFig, "the approved numbers of " + code, ...
-            local_limitRow(U, sp), ...
+            loadedRow, ...
             @() local_limitRow(db.getProtocolUsage(ProtocolCode=code), sp), changed);
         if answer == "reload"
             reloadForm = true;
@@ -415,9 +436,26 @@ function local_limit(obj, code)
         opts = {};
         if strlength(note) > 0, opts = {"Note", note}; end
         if values.RemoveNote, opts = {"Clear", "note"}; end
+        % The number that was loaded, or none yet: two people adding the first
+        % number do not overwrite each other. The note only when it is written.
+        sent = loadedRow;
+        sent.Properties.VariableNames = {'approved_n', 'note'};
+        written = "approved_n";
+        stale = changed;
+        if numel(changed) > 1
+            written = ["approved_n", "note"];
+            stale(2).Col = "note";
+        end
         try
-            db.setProtocolSpeciesLimit(code, sp, n, opts{:});
+            db.setProtocolSpeciesLimit(code, sp, n, opts{:}, ...
+                Expect=CarasLabDBApp.expectedValues(sent, written));
         catch err
+            choice = CarasLabDBApp.tellStale(formFig, err, "the approved numbers of " + code, stale);
+            if choice ~= ""
+                reloadForm = (choice == "reload");
+                accepted = reloadForm;
+                return
+            end
             uialert(formFig, string(err.message), "Approved numbers"); return
         end
         done = "Approved number of " + sp + " on " + code + ": " + string(n) + ".";
@@ -430,7 +468,7 @@ function row = local_limitRow(U, sp)
     %   One row also when SP has none yet (NaN, missing), so that a number
     %   someone else records meanwhile is seen.
     n = NaN;
-    note = string(missing);
+    note = string(missing);             % NULL; a note stored as "" stays ""
     idx = [];
     if height(U) > 0        % a protocol with no number and no animal has no row
         idx = find(string(U.species_code) == sp, 1);
@@ -438,7 +476,7 @@ function row = local_limitRow(U, sp)
     if ~isempty(idx)
         n = double(local_scalar(U.approved_n(idx)));
         t = string(local_scalar(U.limit_note(idx)));
-        if ~isempty(t) && ~ismissing(t) && strlength(t) > 0
+        if ~isempty(t) && ~ismissing(t)
             note = t;
         end
     end
