@@ -3413,7 +3413,228 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         end
     end
 
+    % =====================================================================
+    % Somebody else changes a record while its form is open
+    % =====================================================================
+    methods (Test)
+        function aSubjectChangedByAnotherIsNotOverwritten(tc)
+            % Somebody else writes the strain between the app's last look and
+            % its write: the database refuses, one message says what was
+            % loaded, what is held and what was typed, and the form stays.
+            % Saved again, the early check says so too. A change to a column
+            % the form does not write does not stop the save.
+            w = tc.Fx.makeWorld("gui-stale", 0);
+            conn = tc.openOnLosingConnection();
+            setappdata(groot, "TagGuiTests_confirmHook", @() TagGuiTests.answerStale());
+            tc.addTeardown(@() TagGuiTests.closeWindows("Edit subject"));
+            stored = @(col) tc.storedText(col, "subject", "subject_id", w.SubjectId);
+            m = tc.mainParts();
+            tc.selectRow("subjects", w.SubjectId);
+            obs = tc.withWindow("Edit subject", ...
+                @() TagGuiTests.key(m.Fig, "d", {'control'}, char(4)), @(f, obs) local_stale(f, obs));
+            tc.verifyEqual(obs("titles"), ["Confirm changes"; "Changed by someone else"]);
+            tc.verifySubstring(obs("message"), "Somebody changed this record while you had it open");
+            tc.verifySubstring(obs("message"), "Strain:  you started from (empty), the database " + ...
+                "now holds ""theirs"", you typed ""mine""");
+            tc.verifyTrue(obs("open"), "the form is still open");
+            tc.verifyEqual(obs("typed"), "mine", "with what was typed");
+            tc.verifyEqual(obs("held"), "theirs", "nothing was written");
+            tc.verifySubstring(obs("again"), "Someone else changed subject " + w.SubjectId);
+            tc.verifyEqual(stored("strain"), "theirs");
+            tc.verifyEmpty(TagGuiTests.alerts());
+
+            tc.selectRow("subjects", w.SubjectId);
+            tc.withWindow("Edit subject", ...
+                @() TagGuiTests.key(m.Fig, "d", {'control'}, char(4)), @(f, obs) local_other(f));
+            tc.verifyEqual(stored("genotype"), "g1", "saved");
+            tc.verifyEqual(stored("source"), "elsewhere", "and the other change stands");
+
+            function local_stale(f, obs)
+                strain = TagGuiTests.formField(f, "Strain");
+                tc.typeIn(strain, "mine");
+                conn.WriteTo = "lab.subject";
+                conn.BeforeWrite = @() tc.somebodyElse("subject", "strain = 'theirs'", ...
+                    "subject_id", w.SubjectId);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                log = getappdata(groot, "TagGuiTests_confirms");
+                obs("titles") = reshape([log.Title], [], 1);
+                obs("message") = log(end).Message;
+                obs("open") = ~TagGuiTests.resumed(f);
+                obs("typed") = string(strain.Value);
+                obs("held") = stored("strain");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                obs("again") = TagGuiTests.lastConfirm();
+                TagGuiTests.key(f, "escape", {});
+            end
+
+            function local_other(f)
+                tc.typeIn(TagGuiTests.formField(f, "Genotype"), "g1");
+                conn.WriteTo = "lab.subject";
+                conn.BeforeWrite = @() tc.somebodyElse("subject", "source = 'elsewhere'", ...
+                    "subject_id", w.SubjectId);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+            end
+        end
+
+        function aProtocolChangedByAnotherIsNotOverwritten(tc)
+            % A colony record, as the subject editor above.
+            w = tc.Fx.makeWorld("gui-stale-prot", 0);
+            db = tc.Fx.Db;
+            code = "R-" + w.Key;
+            db.addProtocol(Code=code, Title="loaded");
+            conn = tc.openOnLosingConnection();
+            setappdata(groot, "TagGuiTests_confirmHook", @() TagGuiTests.answerStale());
+            tc.addTeardown(@() TagGuiTests.closeWindows("Edit protocol"));
+            stored = @(col) tc.storedText(col, "protocol", "code", code);
+
+            obs = tc.withWindow("Edit protocol", ...
+                @() tc.App.showColonyEditor("protocol", "edit", code), @(f, obs) local_stale(f, obs));
+            tc.verifySubstring(obs("message"), "Somebody changed this record while you had it open");
+            tc.verifySubstring(obs("message"), "Title:  you started from ""loaded"", the database " + ...
+                "now holds ""theirs"", you typed ""mine""");
+            tc.verifyTrue(obs("open"));
+            tc.verifyEqual(obs("typed"), "mine");
+            tc.verifyEqual(stored("title"), "theirs", "nothing was written");
+
+            tc.withWindow("Edit protocol", ...
+                @() tc.App.showColonyEditor("protocol", "edit", code), @(f, obs) local_other(f));
+            tc.verifyEqual(stored("title"), "mine too", "saved");
+            tc.verifyEqual(stored("description"), "elsewhere", "and the other change stands");
+
+            function local_stale(f, obs)
+                title = TagGuiTests.formField(f, "Title");
+                tc.typeIn(title, "mine");
+                conn.WriteTo = "lab.protocol";
+                conn.BeforeWrite = @() tc.somebodyElse("protocol", "title = 'theirs'", "code", code);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                obs("message") = TagGuiTests.lastConfirm();
+                obs("open") = ~TagGuiTests.resumed(f);
+                obs("typed") = string(title.Value);
+                TagGuiTests.key(f, "escape", {});
+            end
+
+            function local_other(f)
+                tc.typeIn(TagGuiTests.formField(f, "Title"), "mine too");
+                conn.WriteTo = "lab.protocol";
+                conn.BeforeWrite = @() tc.somebodyElse("protocol", "description = 'elsewhere'", ...
+                    "code", code);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+            end
+        end
+
+        function anApprovedNumberChangedByAnotherIsNotOverwritten(tc)
+            % An existing number changed meanwhile, and a first number that
+            % somebody else added meanwhile: neither is overwritten. A note
+            % the form does not write does not stop the save.
+            w = tc.Fx.makeWorld("gui-stale-n", 0);
+            db = tc.Fx.Db;
+            code = "R-" + w.Key;
+            first = "R-FIRST-" + w.Key;
+            gerbil = "meriones_unguiculatus";
+            db.addProtocol(Code=code);
+            db.addProtocol(Code=first);
+            db.setProtocolSpeciesLimit(code, gerbil, 10);
+            conn = tc.openOnLosingConnection();
+            setappdata(groot, "TagGuiTests_confirmHook", @() TagGuiTests.answerStale());
+            tc.addTeardown(@() TagGuiTests.closeWindows("Approved numbers"));
+            number = @(c) string(tc.Fx.scalar("SELECT coalesce(string_agg(approved_n::text || '|' || " + ...
+                "coalesce(note, '-'), ';'), '') AS v FROM lab.protocol_species_limit " + ...
+                "WHERE protocol_code = " + LabScratchDb.quote(c)));
+
+            obs = tc.withWindow("Approved numbers", ...
+                @() tc.App.showColonyEditor("limit", "edit", code), ...
+                @(f, obs) local_save(f, obs, "12", "UPDATE lab.protocol_species_limit " + ...
+                    "SET approved_n = 11 WHERE protocol_code = " + LabScratchDb.quote(code)));
+            tc.verifySubstring(obs("message"), "Somebody changed this record while you had it open");
+            tc.verifySubstring(obs("message"), "you started from 10, the database now holds ""11"", " + ...
+                "you typed 12");
+            tc.verifyTrue(obs("open"));
+            tc.verifyEqual(obs("typed"), "12");
+            tc.verifyEqual(number(code), "11|-", "nothing was written");
+
+            tc.withWindow("Approved numbers", ...
+                @() tc.App.showColonyEditor("limit", "edit", code), ...
+                @(f, obs) local_save(f, obs, "13", "UPDATE lab.protocol_species_limit " + ...
+                    "SET note = 'theirs' WHERE protocol_code = " + LabScratchDb.quote(code)));
+            tc.verifyEqual(number(code), "13|theirs", "saved, and the note stands");
+
+            obs = tc.withWindow("Approved numbers", ...
+                @() tc.App.showColonyEditor("limit", "edit", first), ...
+                @(f, obs) local_save(f, obs, "6", "INSERT INTO lab.protocol_species_limit " + ...
+                    "(protocol_code, species_code, approved_n) VALUES (" + LabScratchDb.quote(first) + ...
+                    ", " + LabScratchDb.quote(gerbil) + ", 5)"));
+            tc.verifySubstring(obs("message"), "you started from (no number yet), the database now " + ...
+                "holds ""5"", you typed 6");
+            tc.verifyTrue(obs("open"));
+            tc.verifyEqual(number(first), "5|-", "the first of two stands");
+
+            function local_save(f, obs, typed, meanwhile)
+                dd = TagGuiTests.formField(f, "Species");
+                items = string(dd.Items);
+                tc.chooseIn(dd, items(contains(items, "(" + gerbil + ")")));
+                box = TagGuiTests.formField(f, "Approved number");
+                tc.typeIn(box, typed);
+                conn.WriteTo = "lab.protocol_species_limit";
+                conn.BeforeWrite = @() tc.Fx.Admin.runCommand(meanwhile);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                obs("message") = TagGuiTests.lastConfirm();
+                obs("open") = ~TagGuiTests.resumed(f);
+                obs("typed") = string(box.Value);
+                if obs("open")
+                    TagGuiTests.key(f, "escape", {});
+                end
+            end
+        end
+
+        function theRowsAsReadAreExpectedAsTheyAre(tc)
+            % What the getters return, NULLs and times too, is taken by the
+            % database as what the row holds.
+            w = tc.Fx.makeWorld("gui-asread", 0);
+            db = tc.Fx.Db;
+            db.updateSubject(w.SubjectId, DateOfBirth=datetime(2026, 5, 1), Strain="s");
+            S = db.getSubjects(SubjectId=w.SubjectId);
+            db.updateSubject(w.SubjectId, Notes="read", Expect=CarasLabDBApp.expectedValues(S, ...
+                ["project_id", "species_code", "sex", "strain", "genotype", "source", ...
+                 "date_of_birth", "notes"]));
+            at = datetime(2026, 7, 2, 10, 0, 0, "TimeZone", "local");
+            db.updateSession(w.SessionId, StartedAt=at);
+            T = db.getSessions(SessionId=w.SessionId);
+            db.updateSession(w.SessionId, Rig="a", Expect=CarasLabDBApp.expectedValues(T, ...
+                ["subject_id", "label", "storage_root_id", "relative_path", "started_at", ...
+                 "ended_at", "rig", "notes"]));
+            P = db.getProjects(ProjectId=w.ProjectId);
+            db.updateProject(w.ProjectId, Notes="read", Expect=CarasLabDBApp.expectedValues(P, ...
+                ["name", "description", "protocol_ids", "started_on", "is_active", "notes"]));
+            aid = db.addProjectArtifact(ProjectId=w.ProjectId, Title="log", Kind="url", ...
+                Uri="https://example.org/a");
+            A = db.getProjectArtifacts(ProjectArtifactId=aid);
+            db.updateProjectArtifact(aid, Title="read", Expect=CarasLabDBApp.expectedValues(A, ...
+                ["title", "kind", "uri", "storage_root_id", "relative_path", "description"]));
+            code = db.addProtocol(Code="R-" + w.Key);
+            R = db.getProtocols(Code=code);
+            db.updateProtocol(code, Title="read", Expect=CarasLabDBApp.expectedValues(R, ...
+                ["title", "description", "approved_on", "expires_on"]));
+            litter = db.addLitter(LitterId="L-" + w.Key);
+            L = db.getLitters(LitterId=litter);
+            db.updateLitter(litter, Notes="read", Expect=CarasLabDBApp.expectedValues(L, ...
+                ["pair_code", "litter_number", "born_on", "n_pups", "scheduled_wean_on", ...
+                 "claimed_by", "notes"]));
+            tc.verifyEqual(tc.storedText("notes", "litter", "litter_id", litter), "read");
+        end
+    end
+
     methods (Access = private)
+        function somebodyElse(tc, table, assignment, keyColumn, key)
+            %SOMEBODYELSE Another session, the administrator's, changes a row.
+            tc.Fx.Admin.runCommand("UPDATE lab." + table + " SET " + assignment + " WHERE " + ...
+                keyColumn + " = " + LabScratchDb.quote(key));
+        end
+
+        function s = storedText(tc, column, table, keyColumn, key)
+            s = string(tc.Fx.scalar("SELECT coalesce(" + column + "::text, '(null)') AS v FROM lab." + ...
+                table + " WHERE " + keyColumn + " = " + LabScratchDb.quote(key)));
+        end
+
         function [w, ids] = husbandryWorld(tc, prefix)
             %HUSBANDRYWORLD Two animals of a test's own, without husbandry events.
             w = tc.Fx.makeWorld(prefix, 0);
@@ -3764,6 +3985,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.closeWindows("Add litter");
             TagGuiTests.closeWindows("Edit litter");
             TagGuiTests.closeWindows("Edit subject");
+            TagGuiTests.closeWindows("Edit protocol");
             TagGuiTests.closeWindows("Add birth event");
             TagGuiTests.closeWindows("New event");
             TagGuiTests.closeWindows("Approved numbers");
@@ -4253,6 +4475,16 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
             evt = struct("Key", char(k), "Modifier", {mods}, "Character", ch);
             feval(fig.KeyPressFcn, fig, evt);
+        end
+
+        function answerStale()
+            %ANSWERSTALE Confirmation hook: save the change; keep the form when it is stale.
+            log = getappdata(groot, "TagGuiTests_confirms");
+            answer = "Keep editing";
+            if log(end).Title == "Confirm changes"
+                answer = "Save";
+            end
+            setappdata(groot, "TagGuiTests_confirmAnswer", answer);
         end
 
         function answerHusbandry()
