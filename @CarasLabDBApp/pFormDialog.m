@@ -81,7 +81,10 @@ function out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, ex
     hasTextarea = any(string({specs.Type}) == "textarea");
     hasHeader = strlength(headerText) > 0;
     headerLines = splitlines(headerText);
-    noteText = strjoin(headerLines(2:end), " ");
+    noteText = "";
+    if numel(headerLines) > 1
+        noteText = strjoin(reshape(headerLines(2:end), 1, []), " ");
+    end
     hasNote = strlength(noteText) > 0;
 
     hasExtra = ~isempty(extraFcn);
@@ -404,13 +407,13 @@ end
 
 function local_setTooltip(w, text)
     %LOCAL_SETTOOLTIP Give a widget, or each part of a composite one, a tooltip.
-    parts = {w};
+    kids = w;
     if ~isprop(w, "Enable")
-        parts = num2cell(reshape(w.Children, 1, []));
+        kids = w.Children;
     end
-    for i = 1:numel(parts)
-        if isprop(parts{i}, "Tooltip")
-            parts{i}.Tooltip = text;
+    for i = 1:numel(kids)
+        if isprop(kids(i), "Tooltip")
+            kids(i).Tooltip = text;
         end
     end
 end
