@@ -221,7 +221,10 @@ schema.
   fields, bold too). A shortcut added to a
   window's `KeyPressFcn` is added to `showShortcutHelp` (`InterfaceTests`
   compares the two).
-- **Help.** Every window has **Shortcuts** (Ctrl+?, `showShortcutHelp`) and
+- **Help.** Every window has **Shortcuts** (Ctrl+?, `showShortcutHelp`: a window
+  of its own over the one it belongs to, the list as a table of two columns, the
+  keys and what they do, by `CarasLabDBApp.shortcutRows` from the lines kept in
+  `showShortcutHelp`; never an alert, which is too narrow for it) and
   **Help** (F1, `CarasLabDBApp.openHelp(topic, fig)`), which opens that window's
   section of the app's wiki in the browser. The wiki is the folder `wiki/`, exactly
   what the GitHub wiki holds; `wiki/help-topics.json` maps each topic (`app.husbandry`)

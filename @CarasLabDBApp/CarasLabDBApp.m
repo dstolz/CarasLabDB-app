@@ -70,6 +70,7 @@ classdef CarasLabDBApp < handle
     properties (Constant)
         Version = "27A"             % code version of the app: year and letter (the file VERSION)
         HelpBase = "https://github.com/dstolz/CarasLabDB-app/wiki"  % the app's wiki (helpUrl)
+        ShortcutsTag = "CarasLabDBApp_shortcuts"    % Tag of the window that lists the shortcuts
     end
 
     properties (Constant, Access = private)
@@ -122,6 +123,7 @@ classdef CarasLabDBApp < handle
     methods (Static)
         specs = eventFieldSpecs(eventType)
         showShortcutHelp(fig, context)
+        rows = shortcutRows(lines, always)
         f = iconFile(name)
         url = helpUrl(topic, base)
         ok = openHelp(topic, fig)
