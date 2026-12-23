@@ -4,7 +4,7 @@ classdef RetryAndConflictTests < matlab.unittest.TestCase
 %   The database-free rules of two things, without a database or a window:
 %   what is said and allowed when writing an event or a husbandry batch
 %   raised an error (CarasLabDBApp.saveOutcome, batchOutcome,
-%   sameDayWeightLines), and whether someone else changed a record while its
+%   batchConflict, sameDayWeightLines), and whether someone else changed a record while its
 %   form was open (CarasLabDBApp.rowConflicts, conflictText).
 %
 %   results = runtests("tests/matlab/RetryAndConflictTests.m")
@@ -44,35 +44,113 @@ classdef RetryAndConflictTests < matlab.unittest.TestCase
         end
 
         % ---- a husbandry batch ----------------------------------------------
-        function aBatchNotThereMayBeSavedAgain(tc)
-            o = CarasLabDBApp.batchOutcome("no such subject", ["SUBJ-ID-0421"; "SUBJ-ID-0422"], strings(0, 1));
-            tc.verifyEqual(o.Kind, "notSaved");
-            tc.verifyEqual(o.Message, "Nothing was saved: no such subject");
-            tc.verifyEmpty(o.Options);
+        function aFailedSheetIsNeverReportedAsNotSaved(tc)
+            % Whatever the database answers: the error is told, and that
+            % Save can be pressed again without writing a reading twice.
+            kinds = ["none", "unknown", "recorded"];
+            found = {strings(0, 1), [], ["SUBJ-ID-0422"; "SUBJ-ID-0423"]};
+            for i = 1:numel(kinds)
+                o = CarasLabDBApp.batchOutcome("connection lost", found{i});
+                tc.verifyEqual(o.Kind, kinds(i));
+                tc.verifySubstring(o.Message, "connection lost");
+                tc.verifySubstring(o.Message, "Press Save again to find out");
+                tc.verifySubstring(o.Message, "No reading is written twice");
+                tc.verifyFalse(contains(o.Message, "Nothing was saved"), kinds(i));
+            end
         end
 
-        function aBatchThatCannotBeLookedUpIsUnknown(tc)
-            o = CarasLabDBApp.batchOutcome("connection lost", "SUBJ-ID-0421", []);
-            tc.verifyEqual(o.Kind, "unknown");
-            tc.verifyEmpty(o.Options);
-            tc.verifyFalse(contains(o.Message, "Nothing was saved"));
+        function whatTheDatabaseHoldsOfAFailedSheetIsSaid(tc)
+            o = CarasLabDBApp.batchOutcome("e", strings(0, 1));
+            tc.verifySubstring(o.Message, "holds none of its readings at this moment");
+            o = CarasLabDBApp.batchOutcome("e", []);
+            tc.verifySubstring(o.Message, "could not be asked");
+            tc.verifySubstring(o.Message, "Events tab");
+            o = CarasLabDBApp.batchOutcome("e", ["SUBJ-ID-0422"; "SUBJ-ID-0423"]);
+            tc.verifySubstring(o.Message, "SUBJ-ID-0422" + newline + "SUBJ-ID-0423");
         end
 
-        function readingsAlreadyThereAreNamedAndTheRestMayBeWritten(tc)
-            o = CarasLabDBApp.batchOutcome("", ["SUBJ-ID-0421"; "SUBJ-ID-0422"], ...
-                ["SUBJ-ID-0422"; "SUBJ-ID-0422"]);
-            tc.verifyEqual(o.Kind, "recorded");
-            tc.verifyEqual(o.Present, "SUBJ-ID-0422");
-            tc.verifyEqual(o.Rest, "SUBJ-ID-0421");
-            tc.verifyEqual(o.Options, {'Write the rest', 'Write all again', 'Go back'});
-            tc.verifySubstring(o.Message, "SUBJ-ID-0422");
+        function aConflictThatCannotBeReadOffersNothing(tc)
+            typed = tc.typedSheet();
+            stored = tc.storedSheet();
+            for none = {[], stored([], :)}
+                o = CarasLabDBApp.batchConflict(typed, none{1});
+                tc.verifyEqual(o.Kind, "unknown");
+                tc.verifyEmpty(o.Options);
+                tc.verifyEmpty(o.NewRows, "nothing is offered as not stored");
+                tc.verifySubstring(o.Message, "Nothing was written now");
+                tc.verifySubstring(o.Message, "could not be read");
+            end
         end
 
-        function whenAllAreThereThereIsNoRestToWrite(tc)
-            o = CarasLabDBApp.batchOutcome("connection lost", "SUBJ-ID-0421", "SUBJ-ID-0421");
-            tc.verifyEqual(o.Kind, "recorded");
-            tc.verifyEmpty(o.Rest);
-            tc.verifyEqual(o.Options, {'Close', 'Write again', 'Go back'});
+        function aConflictShowsStoredAgainstTypedAndOffersOnlyTheNewRows(tc)
+            % Row 1 as typed, 2 another weight, 3 blank now, 4 new, 5 blank.
+            o = CarasLabDBApp.batchConflict(tc.typedSheet(), tc.storedSheet());
+            tc.verifyEqual(o.Kind, "compared");
+            tc.verifyEqual(o.Differ, [2; 3]);
+            tc.verifyEqual(o.NewRows, 4);
+            tc.verifyEqual(o.Options, {'Save those not stored', 'Close', 'Keep editing'});
+            tc.verifySubstring(o.Message, "Nothing was written now");
+            tc.verifySubstring(o.Message, ...
+                "SUBJ-ID-0422:  stored 68.2 g; health: ok; on the screen 86.2 g; health: ok");
+            tc.verifySubstring(o.Message, ...
+                "SUBJ-ID-0423:  stored water 5 ml; note: shy; on the screen nothing");
+            tc.verifySubstring(o.Message, "Stored as on the screen: SUBJ-ID-0421" + newline);
+            tc.verifySubstring(o.Message, "Not stored:" + newline + "SUBJ-ID-0424:  70 g" + newline);
+            tc.verifySubstring(o.Message, "writes these 1 reading(s) and no other at " + ...
+                "2026-12-22 09:30:00, measure 'weight'");
+            tc.verifySubstring(o.Message, "Ctrl+D");
+            tc.verifyFalse(contains(o.Message, "SUBJ-ID-0425"), "a row blank in both");
+        end
+
+        function aConflictWithNoNewRowOffersNoWrite(tc)
+            typed = tc.typedSheet();
+            typed.weight_text(4) = "";
+            o = CarasLabDBApp.batchConflict(typed, tc.storedSheet());
+            tc.verifyEmpty(o.NewRows);
+            tc.verifyEqual(o.Options, {'Close', 'Keep editing'});
+            tc.verifyFalse(contains(o.Message, "Not stored"));
+        end
+
+        function anotherTimeOrMeasureIsADifference(tc)
+            stored = tc.storedSheet();
+            stored.same_time(:) = false;
+            stored.at_text(:) = "2026-12-22 09:10:00";
+            o = CarasLabDBApp.batchConflict(tc.typedSheet(), stored);
+            tc.verifyEqual(o.Differ, [1; 2; 3]);
+            tc.verifySubstring(o.Message, "SUBJ-ID-0421:  stored 71.9 g at 2026-12-22 09:10:00, " + ...
+                "measure 'weight'; on the screen 71.9 g at 2026-12-22 09:30:00, measure 'weight'");
+
+            stored = tc.storedSheet();
+            stored.measure(:) = "health_check";
+            o = CarasLabDBApp.batchConflict(tc.typedSheet(), stored);
+            tc.verifyEqual(o.Differ, [1; 2; 3]);
+        end
+
+        function eachValueOfAReadingIsCompared(tc)
+            stored = tc.storedSheet();
+            stored = stored(1, :);
+            typed = tc.typedSheet();
+            typed = typed(1, :);
+            for col = ["weight_text", "water_text", "health_status", "notes"]
+                other = typed;
+                other.(col) = "3";
+                o = CarasLabDBApp.batchConflict(other, stored);
+                tc.verifyEqual(o.Differ, 1, col);
+            end
+            % one number written in two ways is one number
+            typed.weight_text = "1e-05";
+            stored.weight_text = "0.00001";
+            o = CarasLabDBApp.batchConflict(typed, stored);
+            tc.verifyEmpty(o.Differ);
+        end
+
+        function whatBecameOfAStoredReadingIsSaid(tc)
+            stored = tc.storedSheet();
+            stored.state(1) = "retracted since";
+            stored.state(2) = "corrected since";
+            o = CarasLabDBApp.batchConflict(tc.typedSheet(), stored);
+            tc.verifySubstring(o.Message, "SUBJ-ID-0421 (retracted since)");
+            tc.verifySubstring(o.Message, "stored 68.2 g; health: ok (corrected since); on the screen");
         end
 
         function weightsOfTheDayAreListedForTheSubjectsWritten(tc)
@@ -151,6 +229,26 @@ classdef RetryAndConflictTests < matlab.unittest.TestCase
     end
 
     methods (Static, Access = private)
+        function T = typedSheet()
+            %TYPEDSHEET A grid of five animals; the last row is blank.
+            none = strings(5, 1);
+            T = table("SUBJ-ID-042" + (1:5)', repmat("2026-12-22 09:30:00", 5, 1), ...
+                repmat("weight", 5, 1), ["71.9"; "86.2"; ""; "70"; ""], none, ...
+                [""; "ok"; ""; ""; ""], none, ...
+                'VariableNames', {'subject_id', 'at_text', 'measure', 'weight_text', ...
+                'water_text', 'health_status', 'notes'});
+        end
+
+        function T = storedSheet()
+            %STOREDSHEET What an earlier save of that grid stored: rows 1 to 3.
+            none = string(missing);
+            T = table((1:3)', repmat("2026-12-22 09:30:00", 3, 1), true(3, 1), ...
+                repmat("weight", 3, 1), ["71.9"; "68.2"; none], [none; none; "5"], ...
+                [none; "ok"; none], [none; none; "shy"], strings(3, 1), ...
+                'VariableNames', {'row', 'at_text', 'same_time', 'measure', 'weight_text', ...
+                'water_text', 'health_status', 'notes', 'state'});
+        end
+
         function row = sampleRow()
             row = table("A's note", string(missing), 2, NaN, ...
                 datetime(2026, 12, 22, 9, 0, 0, "TimeZone", "America/New_York"), ...

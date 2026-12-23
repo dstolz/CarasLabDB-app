@@ -205,10 +205,17 @@ schema.
   nothing was stored. The event editor mints the event's id once per form
   (`EventId=`; a correction passes it in `EventOverrides.event_id`), asks the
   database for that id before saying anything, and says "Nothing was saved"
-  only when it is not there (`CarasLabDBApp.saveOutcome`). The husbandry grid,
-  whose batch takes no ids yet, looks up the readings at that time and
-  measure and writes nothing more until the database has answered and the
-  person has chosen (`batchOutcome`); its confirmation lists the husbandry
+  only when it is not there (`CarasLabDBApp.saveOutcome`). The husbandry grid
+  mints one event id per row when it opens and every Save sends the whole
+  grid, blank rows too, with those ids (`EventIds=`), so a sheet is stored
+  once however often Save is pressed; an id is never minted again, not even
+  for the rows saved by themselves. After an error it says that the outcome
+  is not known, what the database holds of the sheet and that Save can be
+  pressed again (`batchOutcome`), never "Nothing was saved". A stored sheet
+  that differs from the screen (`CarasLabDB:idConflict`) is shown against it
+  (`batchConflict`): a stored reading is corrected in the event editor, never
+  from the grid, and only the readings not stored may be saved, once the
+  person says so. The confirmation lists the husbandry
   weights already recorded that day, as information. Every edit in place
   (subject, session, colony records and approved numbers, a project's
   details, roles and links, scan directories) reads the row again after the
@@ -337,6 +344,11 @@ folder, in its own repository; the same rule holds for `@CarasLabDBApp/` here.)
   never returns), which is why the project editor edits people and links in the
   window itself instead of in a form of their own. A test that would open a
   dialog nobody can answer must answer it itself (a timer, the `alertSpy` doubles).
+  The app's progress dialogs are stood in for by one that shows nothing
+  (`alertSpy/TagGuiTestsProgress`): on R2025a a window in which a real one had
+  opened and closed sometimes took no gesture afterwards. A gesture that does
+  not complete reports the windows and keeps its screen, which CI also prints
+  into the job's log (`tests/screen_to_log.py`; `--decode` writes it back).
 - **Syntax check without MATLAB**: `python tests/check_matlab_syntax.py` (needs
   Octave; a parse only; the client is not parsed here).
 - **Start the app**: `startCarasLabDBApp`; `examples/carasLabDBApp_demo.m` is the
