@@ -6,7 +6,8 @@ What the records mean is explained in the
 forms page changes the same records in a browser.
 
 **Add colony record…** (Ctrl+Shift+B) adds the kind of record of the tab you are
-on. On another tab it asks which. **Edit / Supersede** (Ctrl+D) changes the
+on. On another tab, and on the Protocols tab with a protocol selected, it asks
+which. **Edit / Supersede** (Ctrl+D) changes the
 selected one. A date the record does not give is left empty.
 
 ## While the master log is in use
@@ -52,7 +53,7 @@ with **Edit / Supersede**, for a recorded one.
 2. Check the ids. The database gives the next ones in sequence, for example
    `SUBJ-ID-0123` and `SUBJ-ID-0124`, and they cannot be typed.
 3. Fill in sex and birth weight if you know them, and choose the project.
-4. Press **OK**.
+4. Press **Save**.
 
 Each pup becomes an animal with its birth event. The date of birth and the
 parents come from the litter and its pair. The litter's own pup count is not
@@ -68,8 +69,11 @@ last day it is in force. Whether it is expired is worked out by the database.
 
 ## Approved numbers
 
-On the **Protocol use** tab, select a row of the protocol and press
-**Edit / Supersede**. Choose the species and give the approved number. A number
+On the **Protocols** tab, select the protocol, press **Add colony record…**
+(Ctrl+Shift+B) and choose **Approved number**. This also works for a protocol
+that has no number and no animal yet, which the **Protocol use** tab does not
+list. On the **Protocol use** tab, select a row of the protocol and press
+**Edit / Supersede**. Either way, choose the species and give the approved number. A number
 is never removed; a species that is no longer allowed is set to 0. The tab shows
 how many animals were used and how many remain.
 

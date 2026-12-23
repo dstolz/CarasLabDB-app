@@ -47,7 +47,7 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
                         "and the original is kept" + keys;
                 case "artifact"
                     enabled = false;
-                    tip = "Artifacts are not edited. One that should never have been " + ...
+                    tip = "A file record is not edited. One that should never have been " + ...
                         "registered is retracted: Retract… (Ctrl+Delete)";
                 case "assignment"
                     enabled = false;
@@ -72,28 +72,28 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
             end
             enabled = ismember(entity, ["project", "subject", "session", "event", "artifact"]);
             if enabled
-                tip = what + entity + keys;
+                tip = what + CarasLabDBApp.kindWord(entity) + keys;
             else
-                tip = what + "project, subject, session, event or artifact" + keys + ...
+                tip = what + "project, subject, session, event or file" + keys + ...
                     ": the rows of this tab carry none";
             end
 
         case "locate"
             label = "Locate file…";
             enabled = entity == "artifact";
-            tip = "Is the selected artifact's file where it is recorded? If it is " + ...
+            tip = "Is the selected file where it is recorded? If it is " + ...
                 "missing, find it by its contents (Ctrl+O)" + local_artifactsOnly(enabled);
 
         case "copies"
             label = "Copy of…";
             enabled = entity == "artifact";
-            tip = "What the selected artifact's file is a copy of; mark it a copy of another " + ...
+            tip = "What the selected file is a copy of; mark it a copy of another " + ...
                 "record of the same bytes (Ctrl+Shift+C)" + local_artifactsOnly(enabled);
 
         case "disposition"
             label = "File disposition…";
             enabled = entity == "artifact";
-            tip = "Record that the selected artifact's file was replaced, moved, " + ...
+            tip = "Record that the selected file was replaced, moved, " + ...
                 "deleted or restored (Ctrl+Shift+F)" + local_artifactsOnly(enabled);
 
         case "retract"
@@ -105,11 +105,11 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
                     "the reason" + keys;
                 [~, closed] = CarasLabDBApp.colonyOffers(enteredIn, "withdraw", entity);
             elseif ismember(entity, ["event", "artifact"])
-                tip = "Retract the selected " + entity + " that should never have been " + ...
+                tip = "Retract the selected " + CarasLabDBApp.kindWord(entity) + " that should never have been " + ...
                     "recorded; asks for the reason" + keys;
             else
                 enabled = false;
-                tip = "Only events and artifacts are retracted, and protocol assignments " + ...
+                tip = "Only events and files are retracted, and protocol assignments " + ...
                     "withdrawn: select one on its tab" + keys;
             end
 
@@ -117,7 +117,7 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
             label = "Add colony record…";
             keys = " (Ctrl+Shift+B)";
             switch entity
-                case "protocol",   tip = "Add a protocol" + keys;
+                case "protocol",   tip = "Add a protocol, or set an approved number of the selected one" + keys;
                 case "pair",       tip = "Add a breeder pair" + keys;
                 case "litter",     tip = "Add a litter, and its pups" + keys;
                 case "assignment", tip = "Put a subject on a protocol" + keys;
@@ -135,6 +135,12 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
                 end
                 [~, closed] = CarasLabDBApp.colonyOffers(enteredIn, "add", kind);
             end
+            if entity == "protocol" && strlength(closed) > 0
+                % Approved numbers are not held: the button stays for them.
+                closed = "";
+                tip = "Set an approved number of the selected protocol" + keys + ...
+                    ". New protocols are entered in the master log until cut-over.";
+            end
 
         case "subject"
             label = "Add Subject";
@@ -149,9 +155,9 @@ function [enabled, tip, label, closed] = rowAction(action, entity, enteredIn)
 end
 
 function s = local_artifactsOnly(enabled)
-    %LOCAL_ARTIFACTSONLY The end of a file action's tooltip off the Artifacts tab.
+    %LOCAL_ARTIFACTSONLY The end of a file action's tooltip off the Files tab.
     s = "";
     if ~enabled
-        s = ". Select a file on the Artifacts tab first";
+        s = ". Select a file on the Files tab first";
     end
 end

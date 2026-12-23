@@ -30,7 +30,7 @@ Acts on the row you selected in the table. Without one it says
 |---|---|
 | **Edit / Supersede** | changes a project, animal, session or colony record; corrects an event |
 | **Tags…**, **Variables…** | the row's [tags and named values](Tags-and-Variables) |
-| **Locate file…**, **Copy of…**, **File disposition…** | the [file](Files-on-Lab-Storage) of a row on the Artifacts tab |
+| **Locate file…**, **Copy of…**, **File disposition…** | the [file](Files-on-Lab-Storage) of a row on the Files tab |
 | **Retract…** | [takes back](Correcting-and-Retracting#retract) an event or file that should never have been recorded; on the Assignments tab it reads **Withdraw…** |
 
 ## Tools
@@ -53,7 +53,7 @@ shows current rows only.
 | **Subjects** | an animal |
 | **Sessions** | a recording or behavior session of an animal |
 | **Events** | something that was done: a birth, surgery, recording, weight, analysis, … |
-| **Artifacts** | a file on lab storage, with the event that made it |
+| **Files** | a file on lab storage, with the event that made it |
 | **Protocols** | an IACUC protocol, and whether it is expired |
 | **Assignments** | which protocol an animal is on |
 | **Protocol use** | animals used against the approved number, per protocol and species |

@@ -114,16 +114,21 @@ classdef CarasLabDBApp < handle
         db = loginDialog(obj)
         loadPrefs(obj)
         savePrefs(obj)
-        w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
+        w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText, refs)
         readFcn = pPupsSection(obj, parent)
     end
 
     methods (Static, Access = private)
-        out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic)
+        out = pFormDialog(titleText, specs, headerText, acceptFcn, extraFcn, extraHeight, topic, button)
     end
 
     methods (Static)
         specs = eventFieldSpecs(eventType)
+        h = columnHeading(tabKey, column)
+        kind = referenceColumn(tabKey, column)
+        T = displayRows(T, tabKey, names)
+        s = kindWord(kind, withId)
+        c = themeColors(where)
         showShortcutHelp(fig, context)
         rows = shortcutRows(lines, always)
         f = iconFile(name)
@@ -290,7 +295,7 @@ classdef CarasLabDBApp < handle
                 "SubjectCols", "subject_id", "OrderBy", "occurred_at DESC", "Entity", "event");
 
             defs(end+1) = struct( ...
-                "Key", "artifacts", "Title", "Artifacts", ...
+                "Key", "artifacts", "Title", "Files", ...
                 "Table", "artifact_version", "ActiveTable", "artifact_active", "Source", "", ...
                 "Columns", ["artifact_id","produced_by_event_id","storage_root_id", ...
                             "relative_path","checksum","checksum_algo","size_bytes", ...
@@ -415,6 +420,55 @@ classdef CarasLabDBApp < handle
                 try
                     rmdir(d, "s");
                 catch
+                end
+            end
+        end
+
+        function names = pReferenceNames(obj, tabKey, columns)
+            %PREFERENCENAMES The names of the records the COLUMNS of tab TABKEY refer to.
+            %   One read per kind of record among them (CarasLabDBApp.referenceColumn),
+            %   never one per row. NAMES is what CarasLabDBApp.displayRows takes;
+            %   a kind that cannot be read has no field, and its ids are shown.
+            names = struct();
+            kinds = strings(1, 0);
+            for col = reshape(string(columns), 1, [])
+                kinds(end+1) = CarasLabDBApp.referenceColumn(tabKey, col); %#ok<AGROW>
+            end
+            % a row, also when empty: a 0-by-1 would run the loop once
+            for kind = reshape(unique(kinds(strlength(kinds) > 0)), 1, [])
+                try
+                    switch kind
+                        case "project"
+                            R = obj.Db.getProjects();
+                            ids = string(R.project_id);
+                            text = string(R.name);
+                        case "species"
+                            R = obj.Db.getSpecies();
+                            ids = string(R.code);
+                            text = string(R.common_name) + " (" + ids + ")";
+                        case "root"
+                            R = obj.Db.getStorageRoots();
+                            ids = string(R.root_id);
+                            text = string(R.name);
+                        case "person"
+                            R = obj.Db.getPersons();
+                            ids = string(R.person_id);
+                            text = string(R.full_name);
+                            % two people of one name are told apart by their id
+                            [~, ~, k] = unique(text);
+                            many = accumarray(k(:), 1) > 1;
+                            text(many(k)) = text(many(k)) + " (" + ids(many(k)) + ")";
+                        case "session"
+                            R = obj.Db.getSessions();
+                            ids = string(R.session_id);
+                            text = string(R.label);
+                    end
+                    ids = reshape(ids, [], 1);
+                    text = reshape(text, [], 1);
+                    keep = ~ismissing(ids) & ~ismissing(text);
+                    names.(char(kind)) = struct("Id", ids(keep), "Name", text(keep));
+                catch
+                    % a name is a convenience: the column then shows its ids
                 end
             end
         end
@@ -676,7 +730,7 @@ classdef CarasLabDBApp < handle
                         "record…, Ctrl+Shift+B); to withdraw one entered in error, use " + ...
                         "Withdraw (Ctrl+Delete).", "Edit");
                 otherwise
-                    uialert(obj.Fig, "Artifacts cannot be edited here. To withdraw one " + ...
+                    uialert(obj.Fig, "A file record cannot be edited here. To withdraw one " + ...
                         "that should not have been registered, use Retract (Ctrl+Delete).", "Edit");
             end
         end
@@ -723,8 +777,8 @@ classdef CarasLabDBApp < handle
                 return
             end
             if isempty(d) || ~ismember(d.Entity, ["event", "artifact"])
-                uialert(obj.Fig, "Only events and artifacts can be retracted: select a " + ...
-                    "row on the Events or Artifacts tab. Projects, subjects and " + ...
+                uialert(obj.Fig, "Only events and files can be retracted: select a " + ...
+                    "row on the Events or Files tab. Projects, subjects and " + ...
                     "sessions are edited in place.", "Retract");
                 return
             end
@@ -741,8 +795,8 @@ classdef CarasLabDBApp < handle
             %   active, and the file leaves lab.artifact_present.
             d = obj.pCurrentTabDef();
             if isempty(d) || d.Entity ~= "artifact"
-                uialert(obj.Fig, "Select a file on the Artifacts tab: what became of a " + ...
-                    "file is recorded for an artifact.", "File disposition");
+                uialert(obj.Fig, "Select a file on the Files tab: what became of a " + ...
+                    "file is recorded for that file.", "File disposition");
                 return
             end
             [~, id] = obj.pRequireSelection("File disposition", "Select a row first.");
@@ -756,7 +810,7 @@ classdef CarasLabDBApp < handle
             %ONLOCATEFILE Is the selected artifact's file where it is recorded? Find it if not (Ctrl+O).
             d = obj.pCurrentTabDef();
             if isempty(d) || d.Entity ~= "artifact"
-                uialert(obj.Fig, "Select a file on the Artifacts tab to see whether it is " + ...
+                uialert(obj.Fig, "Select a file on the Files tab to see whether it is " + ...
                     "where CarasLabDB expects it.", "Locate file");
                 return
             end
@@ -785,7 +839,7 @@ classdef CarasLabDBApp < handle
             %ONARTIFACTCOPIES Which file the selected artifact's file is a copy of; mark one (Ctrl+Shift+C).
             d = obj.pCurrentTabDef();
             if isempty(d) || d.Entity ~= "artifact"
-                uialert(obj.Fig, "Select a file on the Artifacts tab to see or record what it " + ...
+                uialert(obj.Fig, "Select a file on the Files tab to see or record what it " + ...
                     "is a copy of.", "Copies of a file");
                 return
             end
@@ -811,7 +865,9 @@ classdef CarasLabDBApp < handle
 
         function onColonyAdd(obj, ~, ~)
             %ONCOLONYADD Add a colony record of the tab shown (Ctrl+Shift+B).
-            %   Protocols: a protocol. Protocol use: an approved number of
+            %   Protocols: a protocol, or, with a row selected, asked which:
+            %   a protocol or an approved number of that one (only the number
+            %   until cut-over). Protocol use: an approved number of
             %   the selected row's protocol. Assignments: put a subject on a
             %   protocol. Subjects: put the selected subject on one. Breeder
             %   pairs / Litters: a pair / a litter. Elsewhere it asks which.
@@ -823,7 +879,7 @@ classdef CarasLabDBApp < handle
             entity = "";
             if ~isempty(d), entity = d.Entity; end
             switch entity
-                case "protocol", obj.showColonyEditor("protocol", "add", "");
+                case "protocol", obj.pAddOnProtocols(d);
                 case "pair",     obj.showColonyEditor("pair", "add", "");
                 case "litter",   obj.showColonyEditor("litter", "add", "");
                 case "assignment", obj.showColonyEditor("assign", "add", "");
@@ -856,13 +912,47 @@ classdef CarasLabDBApp < handle
             end
         end
 
+        function pAddOnProtocols(obj, d)
+            %PADDONPROTOCOLS Add colony record… on the Protocols tab D.
+            %   With no protocol selected: a new protocol. With one: asked,
+            %   a new protocol or an approved number of the selected one (the
+            %   form of the Protocol use tab). While protocols are entered in
+            %   the master log only the number is offered.
+            [id, problem] = obj.pSelectedId(d);
+            if ismissing(id) && strlength(problem) > 0
+                uialert(obj.Fig, problem, "Add colony record");
+                return
+            end
+            [offered, why] = CarasLabDBApp.colonyOffers(obj.ColonyEntry, "add", "protocol");
+            if ismissing(id)
+                if offered
+                    obj.showColonyEditor("protocol", "add", "");
+                else
+                    uialert(obj.Fig, why, "Add colony record");
+                end
+                return
+            end
+            if ~offered
+                obj.showColonyEditor("limit", "edit", id);
+                return
+            end
+            choice = uiconfirm(obj.Fig, "Add an approved number to protocol " + id + ...
+                ", or a new protocol?", "Add colony record", "Options", ...
+                {'Approved number', 'New protocol', 'Cancel'}, ...
+                "DefaultOption", 1, "CancelOption", 3);
+            switch choice
+                case 'Approved number', obj.showColonyEditor("limit", "edit", id);
+                case 'New protocol',    obj.showColonyEditor("protocol", "add", "");
+            end
+        end
+
         function tf = pTaggable(obj, d, alertTitle)
             %PTAGGABLE Whether the rows of tab D carry tags and variables; an alert if not.
             tf = ismember(d.Entity, ["project", "subject", "session", "event", "artifact"]);
             if ~tf
                 uialert(obj.Fig, "The rows of the " + d.Title + " tab carry no tags or " + ...
                     "variables. They are kept on projects, subjects, sessions, events and " + ...
-                    "artifacts.", alertTitle);
+                    "files.", alertTitle);
             end
         end
 
@@ -1025,11 +1115,13 @@ classdef CarasLabDBApp < handle
                 % the browse filters exactly as they are.
                 return
             end
+            % The words shown are the headings; the value is the column's name.
             items = ["(none)", d.Columns];
+            words = ["(none)", CarasLabDBApp.columnHeading(d.Key, d.Columns)];
             for i = 1:obj.NumFilterRows
                 w = obj.UI.Filter(i);
                 prev = string(w.Col.Value);
-                w.Col.Items = cellstr(items);
+                set(w.Col, "Items", cellstr(words), "ItemsData", cellstr(items));
                 if ismember(prev, items)
                     w.Col.Value = char(prev);
                 else

@@ -191,7 +191,7 @@ classdef InterfaceTests < matlab.unittest.TestCase
                 "tags", strings(1, 0), "variables", strings(1, 0), "locate", strings(1, 0), ...
                 "copies", strings(1, 0), "disposition", strings(1, 0), ...
                 "retract", "assignment", ...
-                "colony", setdiff(entities, "usage"), "subject", entities);
+                "colony", setdiff(entities, ["usage", "protocol"]), "subject", entities);
             for action = reshape(string(fieldnames(closedOn)), 1, [])
                 for entity = entities
                     what = action + " on '" + entity + "'";
@@ -200,7 +200,14 @@ classdef InterfaceTests < matlab.unittest.TestCase
                     tc.verifyEqual({on1, tip1, label1, closed}, {on, tip, label, ""}, what);
                     [on1, tip1, label1, closed] = CarasLabDBApp.rowAction(action, entity, "master_log");
                     tc.verifyEqual(label1, label, what);
-                    if ismember(entity, closedOn.(action))
+                    if action == "colony" && entity == "protocol"
+                        % approved numbers are not held: it stays for them
+                        tc.verifyTrue(on1, what);
+                        tc.verifyEqual(closed, "", what);
+                        tc.verifySubstring(tip1, "approved number", what);
+                        tc.verifySubstring(tip1, "master log until cut-over", what);
+                        tc.verifySubstring(tip1, "(Ctrl+Shift+B)", what);
+                    elseif ismember(entity, closedOn.(action))
                         tc.verifyFalse(on1, what);
                         tc.verifyTrue(startsWith(tip1, label + " (Ctrl+"), what + ": its shortcut");
                         tc.verifyTrue(endsWith(tip1, closed), what + ": the reason");
@@ -245,6 +252,108 @@ classdef InterfaceTests < matlab.unittest.TestCase
                 tc.verifyEmpty(regexp(src, 'SUBJ-ID-(?:\[|%|"|'')', "once"), listing(k).name + ...
                     ": no pattern of the lab's ids and none put together");
             end
+        end
+
+        function theBrowseTabsHeadTheirColumnsInWords(tc)
+            % Every column a tab offers has a heading of its own, no two the
+            % same on one tab; a column the table does not know keeps its name.
+            tabs = regexp(InterfaceTests.source("CarasLabDBApp"), ...
+                '"Key", "(\w+)", "Title".*?"Columns", \[(.*?)\]', "tokens");
+            tc.assertNumElements(tabs, 10);
+            for k = 1:numel(tabs)
+                key = string(tabs{k}{1});
+                cols = regexp(string(tabs{k}{2}), '"(\w+)"', "tokens");
+                cols = string([cols{:}]);
+                words = CarasLabDBApp.columnHeading(key, cols);
+                tc.verifySize(words, size(cols), key);
+                tc.verifyFalse(any(words == cols), key + ": every column has words");
+                tc.verifyNumElements(unique(words), numel(words), key + ": no heading twice");
+            end
+            tc.verifyEqual(CarasLabDBApp.columnHeading("subjects", ...
+                ["subject_id", "project_id", "species_code", "date_of_birth", "a_new_column"]), ...
+                ["Subject", "Project", "Species", "Born", "a_new_column"]);
+            tc.verifyEqual(CarasLabDBApp.columnHeading("projects", ["project_id", "name"]), ...
+                ["Project id", "Project"], "a tab's own key is not a reference");
+        end
+
+        function aReferenceShowsTheRecordsName(tc)
+            T = table(["u1"; "u2"; missing], int16([1; 2; 3]), ["a"; "b"; "c"], ...
+                'VariableNames', {'project_id', 'storage_root_id', 'subject_id'});
+            names = struct("project", struct("Id", "U1", "Name", "Alpha"), ...
+                "root", struct("Id", "1", "Name", "NAS"));
+            shown = CarasLabDBApp.displayRows(T, "subjects", names);
+            tc.verifyEqual(shown.project_id, ["Alpha"; "u2"; missing], ...
+                "an id with no name, and a missing one, stay");
+            tc.verifyEqual(shown.storage_root_id, ["NAS"; "2"; "3"]);
+            tc.verifyEqual(shown.subject_id, T.subject_id);
+            shown = CarasLabDBApp.displayRows(T, "projects", names);
+            tc.verifyEqual(shown.project_id, T.project_id, "the Projects tab's own key");
+            tc.verifyEqual(CarasLabDBApp.displayRows(T, "subjects", struct()), T, "no names read");
+        end
+
+        function theColoursCanBeReadInBothThemes(tc)
+            % WCAG contrast of every text colour on what it stands on: 4.5 or
+            % more. In the light theme the muted rows and the dashboard's
+            % event colours are what they always were, a little less.
+            for theme = ["light", "dark"]
+                c = CarasLabDBApp.themeColors(theme);
+                pairs = {
+                    c.Text, c.Window; c.Note, c.Window; c.Hint, c.Window
+                    c.Error, c.Window; c.Good, c.Window; c.Caution, c.Window
+                    c.NoticeText, c.NoticeBg; c.LowText, c.LowBg; c.CriticalText, c.CriticalBg
+                    c.TableText, c.Table; c.TableText, c.WarnRow; c.TableText, c.ErrorRow
+                    c.TableText, c.OkRow; c.TableText, c.BadCell};
+                for i = 1:size(pairs, 1)
+                    tc.verifyGreaterThanOrEqual(InterfaceTests.contrast(pairs{i, 1}, pairs{i, 2}), ...
+                        4.5, theme + ", pair " + i);
+                end
+                least = 4.5;
+                if theme == "light", least = 3; end
+                for muted = ["GreyRow", "DoneRow", "OffRow"]
+                    tc.verifyGreaterThanOrEqual(InterfaceTests.contrast(c.(muted), c.Table), ...
+                        least, theme + ", " + muted);
+                end
+                if theme == "light", least = 4; end
+                for type = reshape(string(fieldnames(c.EventTypes)), 1, [])
+                    tc.verifyGreaterThanOrEqual( ...
+                        InterfaceTests.contrast(c.TableText, c.EventTypes.(type)), least, ...
+                        theme + ", " + type);
+                end
+            end
+            light = CarasLabDBApp.themeColors("light");
+            tc.verifyEqual(light.Hint, [0.35 0.35 0.35]);
+            tc.verifyEqual(light.NoticeBg, [1 0.96 0.80]);
+            tc.verifyEqual(CarasLabDBApp.themeColors(struct()), light, "no theme: the light one");
+        end
+
+        function noColourIsWrittenOutsideTheOnePlace(tc)
+            listing = dir(fullfile(InterfaceTests.appFolder(), "*.m"));
+            for k = 1:numel(listing)
+                name = erase(string(listing(k).name), ".m");
+                if name == "themeColors", continue; end
+                src = char(InterfaceTests.source(name));
+                tc.verifyEmpty(regexp(src, '(?:Color"?\s*[,=]|colour\s*=)\s*\[[0-9.]', "once"), name);
+            end
+        end
+
+        function aFormThatWritesSaysSave(tc)
+            % "Save" is pFormDialog's button; only the choice of a new
+            % event's type asks for "OK".
+            listing = dir(fullfile(InterfaceTests.appFolder(), "*.m"));
+            ok = strings(1, 0);
+            for k = 1:numel(listing)
+                name = erase(string(listing(k).name), ".m");
+                calls = regexp(InterfaceTests.source(name), 'pFormDialog\([^;]*;', "match");
+                for c = reshape(string(calls), 1, [])
+                    if contains(c, """OK""") && name ~= "pFormDialog"
+                        ok(end+1) = name; %#ok<AGROW>
+                        tc.verifySubstring(c, "New event", name);
+                    end
+                end
+            end
+            tc.verifyEqual(ok, "showEventEditor");
+            form = InterfaceTests.source("pFormDialog");
+            tc.verifySubstring(form, "button (1,1) string {mustBeMember(button, [""Save"", ""OK""])} = ""Save""");
         end
 
         function theShortcutListsAreWhatTheWindowsTake(tc)
@@ -348,6 +457,19 @@ classdef InterfaceTests < matlab.unittest.TestCase
                 setpref("CarasLabDBApp", "Prefs", saved);
             elseif ispref("CarasLabDBApp", "Prefs")
                 rmpref("CarasLabDBApp", "Prefs");
+            end
+        end
+
+        function r = contrast(a, b)
+            %CONTRAST The WCAG contrast ratio of two RGB colours.
+            L = [local_luminance(a), local_luminance(b)];
+            r = (max(L) + 0.05) / (min(L) + 0.05);
+
+            function y = local_luminance(rgb)
+                lin = rgb / 12.92;
+                high = rgb > 0.03928;
+                lin(high) = ((rgb(high) + 0.055) / 1.055) .^ 2.4;
+                y = dot([0.2126 0.7152 0.0722], lin);
             end
         end
 

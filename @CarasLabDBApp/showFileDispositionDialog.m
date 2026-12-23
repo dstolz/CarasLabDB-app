@@ -24,7 +24,7 @@ function saved = showFileDispositionDialog(obj, artifactId)
 %   the file's state, and the message is shown as it comes. SAVED is true
 %   when a disposition was written.
 %
-%   Opened from the Artifacts tab and from the integrity report (File disposition…).
+%   Opened from the Files tab and from the integrity report (File disposition…).
 %   To look for a missing file by its checksum and record where it moved,
 %   use Find files… in the integrity report (SHOWFINDFILEDIALOG).
 %
@@ -92,7 +92,7 @@ function saved = showFileDispositionDialog(obj, artifactId)
     uilabel(g, "Text", "Row of the file now");
     successorEf = uieditfield(g, "text", "Placeholder", ...
         "artifact_id: required for moved, optional for replaced", ...
-        "Tooltip", "The artifact id of the row for the bytes where they are now (moved: same " + ...
+        "Tooltip", "The file record id (artifact_id) of the row for the bytes where they are now (moved: same " + ...
         "checksum at another path; replaced: other bytes at this path)");
 
     uilabel(g, "Text", "When (this computer's zone)");
@@ -130,7 +130,7 @@ function saved = showFileDispositionDialog(obj, artifactId)
     uiwait(f);
     if isvalid(f), delete(f); end
     if saved
-        obj.pStatus("Recorded the file of artifact " + artifactId + " as " + ...
+        obj.pStatus("Recorded the file of file record " + artifactId + " as " + ...
             savedKind + " (its row stays active)");
         obj.refreshActiveTab();
     end
@@ -162,7 +162,7 @@ function saved = showFileDispositionDialog(obj, artifactId)
         kind = string(kindDd.Value);
         successor = strtrim(string(successorEf.Value));
         if kind == "moved" && strlength(successor) == 0
-            uialert(f, "A move needs the artifact id of the row for the bytes at their " + ...
+            uialert(f, "A move needs the file record id (artifact_id) of the row for the bytes at their " + ...
                 "new path. Register the file there first.", "File disposition");
             return
         end

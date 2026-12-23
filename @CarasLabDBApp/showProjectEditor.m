@@ -97,6 +97,7 @@ function showProjectEditor(obj, mode, projectId)
     f = uifigure("Name", "Project · new", ...
         "Position", local_center(1180, 660), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e), "CloseRequestFcn", @(~,~) onClose());
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
     g = uigridlayout(f, [3 1]);
     g.RowHeight = {22, '1x', 30};
     g.ColumnWidth = {'1x'};
@@ -213,7 +214,7 @@ function showProjectEditor(obj, mode, projectId)
     lc.ColumnWidth = {'1x', 74, 98, 78, 92};
     lc.Padding = [0 0 0 0];
     lc.ColumnSpacing = 4;
-    linkHint = uilabel(lc, "Text", "", "FontColor", [0.35 0.35 0.35]);
+    linkHint = uilabel(lc, "Text", "", "FontColor", look.Hint);
     newLinkBtn = CarasLabDBApp.withIcon(uibutton(lc, "Text", "New", ...
         "Tooltip", "Empty the boxes for another link (Ctrl+N)", ...
         "ButtonPushedFcn", @(~,~) onNewLink()), "new");

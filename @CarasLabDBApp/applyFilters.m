@@ -12,6 +12,10 @@ function applyFilters(obj)
 %   project's badge (the SVG the database stores, CarasLabDBApp.pProjectBadgeFiles). Errors (e.g. a bad regex) surface in the status bar and an
 %   alert rather than throwing.
 %
+%   Headings are words (CarasLabDBApp.columnHeading) and a reference to
+%   another record shows its name (CarasLabDBApp.displayRows); the table's
+%   UserData keeps the rows as read, with their ids, for Export.
+%
 %   One row more than the row limit is asked for, so "capped" means that
 %   more rows really match; the extra row is not shown. Whether the result
 %   was capped is remembered per tab (obj.Capped) so an export can say it is
@@ -44,8 +48,10 @@ function applyFilters(obj)
     quickText = string(obj.UI.QuickSearch.Value);
     quickRegex = logical(obj.UI.QuickRegex.Value);
     tagText = string(obj.UI.TagFilter.Value);
+    % A column that shows a record's name is filtered by name as by id.
+    refs = obj.pReferenceNames(d.Key, string({rows.Col}));
     try
-        where = obj.buildWhere(d, rows, quickText, quickRegex, tagText);
+        where = obj.buildWhere(d, rows, quickText, quickRegex, tagText, refs);
     catch ME
         % A malformed tag token (CarasLabDB:invalidTag) is reported, not thrown.
         obj.pStatus("Filter error: " + string(ME.message));
@@ -102,11 +108,27 @@ function applyFilters(obj)
     end
     T = local_placeColumns(d, T);
 
-    tbl.Data = T;
+    % Shown: names in place of the ids of other records, and headings in
+    % words. UserData keeps the rows as read, which is what Export gets.
+    shown = T;
+    words = strings(1, 0);
+    if istable(T)
+        vars = string(T.Properties.VariableNames);
+        if height(T) > 0
+            shown = CarasLabDBApp.displayRows(T, d.Key, obj.pReferenceNames(d.Key, vars));
+        end
+        words = CarasLabDBApp.columnHeading(d.Key, vars);
+    end
+    tbl.Data = shown;
+    tbl.UserData = T;
+    if ~isempty(words)
+        tbl.ColumnName = cellstr(words);
+    end
     tbl.Selection = [];
     obj.DisplaySel.(char(d.Key)) = [];      % no selection event has happened on this data
-    local_colorEvents(obj, d, tbl, T);
-    local_greyNotCurrent(tbl, T);
+    look = CarasLabDBApp.themeColors(obj.Fig);
+    local_colorEvents(look, d, tbl, T);
+    local_greyNotCurrent(look, tbl, T);
     if d.Key == "subjects" && istable(T) && height(T) > 0 ...
             && ismember("project_id", string(T.Properties.VariableNames))
         [pids, ~, at] = unique(string(T.project_id));
@@ -193,7 +215,7 @@ function [problem, hint] = local_tagFilterProblem(db, fnRef, kind, tagText)
         why = reshape(string(R.problem), 1, []);
         inapplicable = contains(why, " apply to ");
         if any(~inapplicable)
-            problem = "The Tags filter cannot match " + kind + " rows as written:" + ...
+            problem = "The Tags filter cannot match " + CarasLabDBApp.kindWord(kind) + " rows as written:" + ...
                 newline + strjoin("  " + tok(~inapplicable) + ": " + why(~inapplicable), newline) + ...
                 newline + "Correct the tag; the tag editor (Ctrl+T) lists the vocabulary.";
         else
@@ -225,7 +247,7 @@ function local_projectBadges(tbl, T, at, files)
     end
 end
 
-function local_greyNotCurrent(tbl, T)
+function local_greyNotCurrent(look, tbl, T)
     %LOCAL_GREYNOTCURRENT Grey the rows that are no longer in force.
     %   Full history (event_version / artifact_version) carries is_current:
     %   false for a superseded or a retracted row. Greying them keeps a row
@@ -244,14 +266,14 @@ function local_greyNotCurrent(tbl, T)
         if isempty(idx)
             return
         end
-        addStyle(tbl, uistyle("FontColor", [0.55 0.55 0.55]), "row", idx);
+        addStyle(tbl, uistyle("FontColor", look.GreyRow), "row", idx);
     catch
         % Styling is a convenience; the is_current column still says it.
     end
 end
 
 % =============================================================================
-function local_colorEvents(~, d, tbl, T)
+function local_colorEvents(look, d, tbl, T)
     %LOCAL_COLOREVENTS Shade the event_type cell using the dashboard palette.
     try
         removeStyle(tbl);
@@ -266,30 +288,11 @@ function local_colorEvents(~, d, tbl, T)
     end
     col = find(vars == "event_type", 1);
     types = string(T.event_type);
-    pal = local_palette();
-    keys = string(pal.keys);
+    keys = string(fieldnames(look.EventTypes));
     for i = 1:numel(keys)
         idx = find(types == keys(i));
         if isempty(idx), continue; end
-        s = uistyle("BackgroundColor", pal(char(keys(i))));
+        s = uistyle("BackgroundColor", look.EventTypes.(char(keys(i))));
         addStyle(tbl, s, "cell", [idx(:), repmat(col, numel(idx), 1)]);
     end
-end
-
-function m = local_palette()
-    %LOCAL_PALETTE Event-type colors mirrored from web/lab-dashboard.html.
-    m = containers.Map('KeyType', 'char', 'ValueType', 'any');
-    m('birth')     = local_hex('55A868');
-    m('surgery')   = local_hex('C44E52');
-    m('recording') = local_hex('4C72B0');
-    m('behavior')  = local_hex('DD8452');
-    m('husbandry') = local_hex('8172B3');
-    m('endpoint')  = local_hex('937860');
-    m('histology') = local_hex('DA8BC3');
-    m('analysis')  = local_hex('3FA7B7');
-    m('observation') = local_hex('A39B2C');
-end
-
-function rgb = local_hex(h)
-    rgb = [hex2dec(h(1:2)), hex2dec(h(3:4)), hex2dec(h(5:6))] / 255;
 end

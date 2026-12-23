@@ -62,9 +62,10 @@ function showVariableEditor(obj, kind, entityId)
     newName     = "";                   % set by the New… form's accept hook
 
     % ---- window ---------------------------------------------------------
-    f = uifigure("Name", "Variables · " + kind + " " + entityId, ...
+    f = uifigure("Name", "Variables · " + CarasLabDBApp.kindWord(kind, true) + " " + entityId, ...
         "Position", local_center(880, 480), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
     g = uigridlayout(f, [5 1]);
     g.RowHeight = {22, '1x', 30, 22, 30};
     g.ColumnWidth = {'1x'};
@@ -90,7 +91,7 @@ function showVariableEditor(obj, kind, entityId)
     ed.ColumnSpacing = 4;
     varDd = uidropdown(ed, "Items", {'(choose a variable)'}, "ItemsData", {char(NONE)}, ...
         "Value", char(NONE), ...
-        "Tooltip", "The variable to set or unset (those that apply to " + kind + " rows)", ...
+        "Tooltip", "The variable to set or unset (those that apply to " + CarasLabDBApp.kindWord(kind) + " rows)", ...
         "ValueChangedFcn", @(~,~) onVariable());
     % No callback on the two text boxes: a box also commits when it loses
     % focus, so a write there could save a value the user did not confirm.
@@ -110,7 +111,7 @@ function showVariableEditor(obj, kind, entityId)
         "Tooltip", "Define a new variable and set it on this row (Ctrl+N)", ...
         "ButtonPushedFcn", @(~,~) onNew()), "new");
 
-    hint = uilabel(g, "Text", "", "FontColor", [0.35 0.35 0.35]);
+    hint = uilabel(g, "Text", "", "FontColor", look.Hint);
 
     foot = uigridlayout(g, [1 5]);
     foot.ColumnWidth = {'1x', 92, 98, 74, 90};
@@ -358,7 +359,7 @@ function showVariableEditor(obj, kind, entityId)
             return
         end
         noteText = strtrim(string(noteEd.Value));
-        question = "Unset " + chosen + " (now " + cur.Shown(c) + ") on this " + kind + "?" + ...
+        question = "Unset " + chosen + " (now " + cur.Shown(c) + ") on this " + CarasLabDBApp.kindWord(kind) + "?" + ...
             newline + newline + "The row then has no current value for it. Every earlier " + ...
             "value stays in the history.";
         if strlength(noteText) > 0
@@ -413,7 +414,7 @@ function showVariableEditor(obj, kind, entityId)
         end
         defined = newName;
         reload(defined);
-        status.Text = "Defined " + defined + " and set it on this " + kind + ".";
+        status.Text = "Defined " + defined + " and set it on this " + CarasLabDBApp.kindWord(kind) + ".";
     end
 
     function accepted = acceptNew(formValues, formFig)

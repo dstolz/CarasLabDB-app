@@ -57,6 +57,7 @@ function showIntegrityReport(obj)
     f = uifigure("Name", "Integrity report", "Tag", WINDOW_TAG, ...
         "Position", local_center(1000, 580), ...
         "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
     g = uigridlayout(f, [4 1]);
     g.RowHeight = {22, '1x', 80, 30};
     g.ColumnWidth = {'1x'};
@@ -74,7 +75,7 @@ function showIntegrityReport(obj)
     foot.ColumnWidth = {'1x', 144, 112, 92, 98, 74, 90};
     foot.Padding = [0 0 0 0];
     uilabel(foot, "Text", "Errors first. Select a row to read the whole finding.", ...
-        "FontColor", [0.35 0.35 0.35]);
+        "FontColor", look.Hint);
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "File disposition…", "Tooltip", ...
         "Record what became of the file of the selected finding: deleted, moved, " + ...
         "replaced, restored (Ctrl+Shift+F)", ...
@@ -145,7 +146,7 @@ function showIntegrityReport(obj)
         end
         if ~ismember(check, FILE_CHECKS)
             uialert(f, "A file's disposition is recorded from a finding about one " + ...
-                "artifact's file: " + strjoin(FILE_CHECKS, ", ") + ". The selected " + ...
+                "file record's file: " + strjoin(FILE_CHECKS, ", ") + ". The selected " + ...
                 "finding is " + check + ".", "File disposition");
             return
         end
@@ -215,10 +216,10 @@ function showIntegrityReport(obj)
             iErr = find(sev == "error");
             iWarn = find(sev == "warning");
             if ~isempty(iErr)
-                addStyle(tbl, uistyle("BackgroundColor", [1.00 0.85 0.85]), "row", iErr);
+                addStyle(tbl, uistyle("BackgroundColor", look.ErrorRow), "row", iErr);
             end
             if ~isempty(iWarn)
-                addStyle(tbl, uistyle("BackgroundColor", [1.00 0.95 0.75]), "row", iWarn);
+                addStyle(tbl, uistyle("BackgroundColor", look.WarnRow), "row", iWarn);
             end
         catch
             % Colouring is a convenience; the Severity column says the same.

@@ -128,7 +128,7 @@ schema.
   checksum only, shows a progress window with counts, bytes, time and Stop
   for every phase, and records a move or an `ok` check after a
   confirmation). Missing-file recovery is one path, in plain language:
-  Locate file… (Ctrl+O, Artifacts tab, `showFileAccessDialog`) says
+  Locate file… (Ctrl+O, Files tab, `showFileAccessDialog`) says
   whether the selected file is where it is recorded, by
   `CarasLabDBApp.fileAccess` (database-free: "missing" only when the
   storage root is reachable, not empty, not another root's marker, and the
@@ -192,7 +192,7 @@ schema.
   Progress (bytes, speed, time taken and left, Stop) is shown in the window;
   a Stop ends the run with its summary wherever it lands, the file not
   started left "Not started". Copy
-  of… (Ctrl+Shift+C, Artifacts tab, `showArtifactCopyDialog`, window
+  of… (Ctrl+Shift+C, Files tab, `showArtifactCopyDialog`, window
   "Copies of a file") shows what the selected file is a copy of and the
   copies made of it (`getArtifactCopies`), lists the other current records
   of the same bytes (same checksum and algorithm) at other places, and marks
@@ -222,6 +222,25 @@ schema.
   fields, bold too). A shortcut added to a
   window's `KeyPressFcn` is added to `showShortcutHelp` (`InterfaceTests`
   compares the two).
+- **What the tables and labels say.** A registered file is a **file** on the
+  screen (the tab reads Files); "artifact" is the database's word and stays
+  in column names, the client's methods, the app's internal keys (the tab
+  "artifacts") and, where a message quotes an `artifact_id`, it says "file
+  record" (`CarasLabDBApp.kindWord`). A browse tab's headings and its Column
+  filters drop-downs are words from `CarasLabDBApp.columnHeading`, the one
+  table (a column it does not know keeps its name; the drop-down's value stays
+  the column's name). A reference to another record shows that record's name
+  (`referenceColumn`, `displayRows`; one read per kind, never one per row, a
+  name that cannot be read leaves the id). Only the display changes: the
+  table's `UserData` keeps the rows as read, which Export -> WS gets (column
+  names and ids), a tab's own key is never replaced, and a filter on such a
+  column takes the name or the id. A form's main button (`pFormDialog`) reads
+  Save when its answer is written, OK only when it just chooses.
+- **Colours.** No colour of text or background is written outside
+  `CarasLabDBApp.themeColors(fig)`, which gives them for the window's light or
+  dark theme (R2024b has none: light). A window keeps the colours it was opened
+  with. A new one is added there for both themes, with its contrast pair in
+  `InterfaceTests`.
 - **Help.** Every window has **Shortcuts** (Ctrl+?, `showShortcutHelp`: a window
   of its own over the one it belongs to, the list as a table of two columns, the
   keys and what they do, by `CarasLabDBApp.shortcutRows` from the lines kept in
@@ -281,8 +300,12 @@ schema.
   text a user typed; the quick subject search looks in a tab's
   `SubjectCols`, a pair's dam and sire). `showColonyEditor`: Add colony
   record… (Ctrl+Shift+B, of the tab shown, else asked; on Subjects it puts
-  the selected subject on a protocol), Edit (Ctrl+D) of a pair, litter,
-  protocol or approved number, and Withdraw (Ctrl+Delete on Assignments).
+  the selected subject on a protocol; on Protocols with a protocol selected
+  it asks: a new protocol or an approved number of that one), Edit (Ctrl+D)
+  of a pair, litter, protocol or approved number, and Withdraw (Ctrl+Delete
+  on Assignments). The approved-number form is one, reached from both tabs, so
+  that a protocol with no number and no animal (no row on Protocol use) can
+  get its first.
   Rules a change must keep: an edit writes only the fields changed, clears
   an emptied one, and is confirmed with old and new values before anything
   is written, as the subject editor does; the key of a pair, litter or
@@ -310,7 +333,9 @@ schema.
   `CarasLabDBApp.colonyOffers(enteredIn, action, what)` (database-free) is the
   one list of what is not offered then, and follows the server's
   `lab.fn_colony_entry_guard`; what it does not name is offered, the approved
-  numbers above all. `rowAction` asks it for the main window's buttons
+  numbers above all (so Add colony record… stays on the Protocols tab, where
+  it opens only the approved-number form). `rowAction` asks it for the main
+  window's buttons
   (disabled, the reason in the tooltip; the shortcut gives it in an alert,
   `pEnteredElsewhere`), the event editor for births and endpoints (not among
   the types, not corrected), the retract dialog for them, the subject editor

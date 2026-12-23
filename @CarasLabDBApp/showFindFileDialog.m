@@ -6,7 +6,7 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
 %   n = showFindFileDialog(obj, artifactIds, findings, MountPath=p, SearchFolder=d)
 %
 %   Opened by "Find this file" in the file-location window
-%   (CARASLABDBAPP/SHOWFILEACCESSDIALOG, Ctrl+O on the Artifacts tab) and by
+%   (CARASLABDBAPP/SHOWFILEACCESSDIALOG, Ctrl+O on the Files tab) and by
 %   Find files… (Ctrl+F) in the integrity report. ARTIFACTIDS are artifact
 %   rows; FINDINGS, when given, is the integrity finding about each (shown
 %   until a search is run). MountPath= (where the file's storage root is on
@@ -117,12 +117,13 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
     rootNames = local_text(roots.name);
     targets = local_noTargets();
     rows = local_emptyRows();
-    GREY = [0.35 0.35 0.35];
 
     % ---- window -------------------------------------------------------------
     f = uifigure("Name", "Find missing files", ...
         "Position", local_center(1180, 680), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    GREY = look.Hint;
     g = uigridlayout(f, [8 1]);
     g.RowHeight = {22, 20, 90, 40, '1x', 26, 26, 30};
     g.ColumnWidth = {'1x'};
@@ -211,7 +212,7 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
     uilabel(foot, "FontColor", GREY, "Text", ...
         "Green rows are verified matches. Nothing is changed until you confirm.");
     detailsCb = uicheckbox(foot, "Text", "Show technical details", "Tag", "details", ...
-        "Value", false, "Tooltip", "Add the artifact ids and the full explanation of each row", ...
+        "Value", false, "Tooltip", "Add the file record ids and the full explanation of each row", ...
         "ValueChangedFcn", @(~,~) showRows());
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
         "ButtonPushedFcn", @(~,~) CarasLabDBApp.showShortcutHelp(f, "findfile")), "keyboard");
@@ -376,13 +377,13 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
             warn = find(ismember([rows.Kind], ["possible", "gone", "incomplete", "stale"]) & ~[rows.Done]);
             done = find([rows.Done]);
             if ~isempty(found)
-                addStyle(tbl, uistyle("BackgroundColor", [0.85 0.95 0.85]), "row", found);
+                addStyle(tbl, uistyle("BackgroundColor", look.OkRow), "row", found);
             end
             if ~isempty(warn)
-                addStyle(tbl, uistyle("BackgroundColor", [1.00 0.95 0.75]), "row", warn);
+                addStyle(tbl, uistyle("BackgroundColor", look.WarnRow), "row", warn);
             end
             if ~isempty(done)
-                addStyle(tbl, uistyle("FontColor", [0.45 0.45 0.45]), "row", done);
+                addStyle(tbl, uistyle("FontColor", look.DoneRow), "row", done);
             end
         catch
             % Colouring is a convenience; the Result column says the same.
@@ -890,7 +891,7 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
                 "Confirm records that the file was found there, so it is no longer listed " + ...
                 "as missing. Nothing else changes. The actual experimental file will not be " + ...
                 "moved, renamed, modified, or deleted." + newline + newline + ...
-                "Technical details: one 'ok' verification of artifact " + t.Id + ".";
+                "Technical details: one 'ok' verification of file record " + t.Id + ".";
             okText = "Confirm";
             titleText = "Confirm file is back";
         else
@@ -900,9 +901,9 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
                 return
             end
             if strlength(row.Registered) > 0
-                newRow = "its row there, artifact " + row.Registered;
+                newRow = "its row there, file record " + row.Registered;
             else
-                newRow = "a new artifact row for it there: same event, checksum, size, " + ...
+                newRow = "a new file record for it there: same event, checksum, size, " + ...
                     "role, format, subject, session and attributes";
             end
             caution = "";
@@ -926,7 +927,7 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
                 "Technical details -- in one transaction:" + newline + ...
                 "  • " + newRow + ";" + newline + ...
                 "  • the check just made of it there: ok (" + local_when(row.HashedAt) + ");" + newline + ...
-                "  • a 'moved' disposition of the old file (artifact " + t.Id + "), " + ...
+                "  • a 'moved' disposition of the old file (file record " + t.Id + "), " + ...
                 local_when(at) + ". The old row stays active and keeps its lineage.";
             titleText = "Update file location";
         end
@@ -981,7 +982,7 @@ function nRecorded = showFindFileDialog(obj, artifactIds, findings, opts)
                     "The experimental file was not modified, moved or renamed: it was only read." + ...
                     newline + "History: the original location is kept. " + ...
                     local_moveAudit(db, t.Id, out) + newline + newline + ...
-                    "Technical details: artifact " + t.Id + " → artifact " + ...
+                    "Technical details: file record " + t.Id + " → file record " + ...
                     out.SuccessorArtifactId + " (new row: " + string(out.Registered) + ...
                     "), disposition " + string(out.DispositionId) + ".";
             end
@@ -1352,13 +1353,13 @@ function r = local_registration(db, r, t)
     if height(present) == 0
         r.Kind = "gone";
         r.Label = "Needs attention";
-        r.State = "Found, but CarasLabDB's record of this file at this location (artifact " + ...
+        r.State = "Found, but CarasLabDB's record of this file at this location (file record " + ...
             local_text(there.artifact_id(1)) + ") says it was moved or deleted. Record it " + ...
-            "as restored first (File disposition… on the Artifacts tab), then update the location.";
+            "as restored first (File disposition… on the Files tab), then update the location.";
         return
     end
     r.Registered = local_text(present.artifact_id(1));
-    r.State = "CarasLabDB already has this file registered here (artifact " + r.Registered + ...
+    r.State = "CarasLabDB already has this file registered here (file record " + r.Registered + ...
         "); updating the location records the move to it.";
 end
 
@@ -1419,7 +1420,7 @@ function T = local_table(rows, targets, rootIds, rootNames, technical)
     if technical
         T = table(file, animal, expected, found, sz, result, meaning, art, reg, bytes, ...
             'VariableNames', {'File', 'Animal', 'Expected at', 'Found at', 'Size', 'Result', ...
-            'What this means', 'Artifact', 'Registered as', 'Bytes'});
+            'What this means', 'File record', 'Registered as', 'Bytes'});
     else
         T = table(file, animal, expected, found, sz, result, meaning, 'VariableNames', ...
             {'File', 'Animal', 'Expected at', 'Found at', 'Size', 'Result', 'What this means'});
@@ -1430,7 +1431,7 @@ function s = local_heading(targets)
     %LOCAL_HEADING The first line: which files are looked for.
     n = numel(targets);
     if n == 1
-        s = "Looking for " + local_or(targets(1).Name, "the file of artifact " + targets(1).Id);
+        s = "Looking for " + local_or(targets(1).Name, "the file of file record " + targets(1).Id);
         if strlength(targets(1).SubjectId) > 0
             s = s + " (animal " + targets(1).SubjectId + ")";
         end

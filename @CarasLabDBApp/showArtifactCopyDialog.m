@@ -3,7 +3,7 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
 %
 %   n = showArtifactCopyDialog(obj, artifactId)
 %
-%   Opened by "Copy of…" (Ctrl+Shift+C) on the Artifacts tab, for the
+%   Opened by "Copy of…" (Ctrl+Shift+C) on the Files tab, for the
 %   selected artifact. The window "Copies of a file" shows:
 %     * the file: its place, animal, size and checksum;
 %     * what CarasLabDB records about its copies (lab.artifact_copy, through
@@ -37,7 +37,6 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
 
     db = obj.Db;
     nMarked = 0;
-    GREY = [0.35 0.35 0.35];
     roots = db.getStorageRoots();
     rootIds = reshape(double(roots.root_id), [], 1);
     rootNames = local_text(roots.name);
@@ -47,12 +46,14 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
     A = db.getArtifacts(ArtifactId=artifactId, ActiveOnly=true);
     if height(A) == 0
         error("CarasLabDBApp:notCurrent", ...
-            "Artifact %s is not a current record (corrected or withdrawn): select its current row.", ...
+            "File record %s is not a current record (corrected or withdrawn): select its current row.", ...
             artifactId);
     end
 
     f = uifigure("Name", "Copies of a file", "Position", local_center(1000, 600), ...
         "WindowStyle", "modal", "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    GREY = look.Hint;
     g = uigridlayout(f, [8 1]);
     g.RowHeight = {22, 60, 20, '1x', 26, 26, 26, 30};
     g.ColumnWidth = {'1x'};
@@ -198,13 +199,13 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
         end
         n = numel(others);
         T = table(strings(n, 1), strings(n, 1), strings(n, 1), strings(n, 1), strings(n, 1), ...
-            'VariableNames', {'Place', 'File', 'Registered', 'Copy record', 'Artifact'});
+            'VariableNames', {'Place', 'File', 'Registered', 'Copy record', 'File record'});
         for k = 1:n
             T.Place(k) = others(k).Place;
             T.File(k) = others(k).State;
             T.Registered(k) = others(k).Created;
             T.("Copy record")(k) = others(k).Copy;
-            T.Artifact(k) = others(k).Id;
+            T.("File record")(k) = others(k).Id;
         end
         tbl.Data = T;
         tbl.Selection = [];
@@ -249,8 +250,8 @@ function nMarked = showArtifactCopyDialog(obj, artifactId)
             newline + newline + noteLine + ...
             "Both files and both records stay exactly as they are: only a record that the " + ...
             "first is a copy of the second is added. It is permanent." + newline + newline + ...
-            "Technical details: lab.artifact_copy, artifact " + copyId + " copied from " + ...
-            "artifact " + sourceId + ".";
+            "Technical details: lab.artifact_copy, file record " + copyId + " copied from " + ...
+            "file record " + sourceId + ".";
         answer = uiconfirm(f, question, "Mark as copy", "Options", {'Mark as copy', 'Cancel'}, ...
             "DefaultOption", 2, "CancelOption", 2);
         if string(answer) ~= "Mark as copy"
@@ -277,7 +278,7 @@ end
 % =============================================================================
 function s = local_placeOf(db, id, rootIds, rootNames)
     %LOCAL_PLACEOF The place of artifact ID as "root:path" (its id when it cannot be read).
-    s = "artifact " + id;
+    s = "file record " + id;
     try
         A = db.getArtifacts(ArtifactId=id, ActiveOnly=false);
         if height(A) > 0

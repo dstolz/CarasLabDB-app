@@ -29,6 +29,7 @@ function buildUI(obj)
     obj.Fig = uifigure("Name", "CarasLabDB Explorer " + CarasLabDBApp.Version, "Position", pos, ...
         "CloseRequestFcn", @(s,e) obj.pOnClose(s,e), ...
         "KeyPressFcn", @(s,e) obj.onKeyPress(s,e));
+    look = CarasLabDBApp.themeColors(obj.Fig);  % the window's theme: light or dark
 
     root = uigridlayout(obj.Fig, [5 1]);
     root.RowHeight = {28, 28, 28, '1x', 24};
@@ -60,7 +61,7 @@ function buildUI(obj)
         "ButtonPushedFcn", @(~,~) obj.onAddMenu("event")), "addevent");
     obj.UI.Actions.colony = icon(uibutton(ab, "Text", "Add colony record…", ...
         "ButtonPushedFcn", @(s,e) obj.onColonyAdd(s,e)), "addcolony");
-    local_rule(ab);
+    local_rule(ab, look);
     icon(uibutton(ab, "Text", "Husbandry…", ...
         "Tooltip", "Enter today's weights and water for all animals (Ctrl+H)", ...
         "ButtonPushedFcn", @(s,e) obj.onHusbandry(s,e)), "husbandry");
@@ -84,16 +85,16 @@ function buildUI(obj)
         "ButtonPushedFcn", @(s,e) obj.onEditTags(s,e)), "tags");
     obj.UI.Actions.variables = icon(uibutton(rb, "Text", "Variables…", ...
         "ButtonPushedFcn", @(s,e) obj.onEditVariables(s,e)), "variables");
-    local_rule(rb);
+    local_rule(rb, look);
     uilabel(rb, "Text", "Its file", "HorizontalAlignment", "right", ...
-        "Tooltip", "The file of the row selected on the Artifacts tab");
+        "Tooltip", "The file of the row selected on the Files tab");
     obj.UI.Actions.locate = icon(uibutton(rb, "Text", "Locate file…", ...
         "ButtonPushedFcn", @(s,e) obj.onLocateFile(s,e)), "locate");
     obj.UI.Actions.copies = icon(uibutton(rb, "Text", "Copy of…", ...
         "ButtonPushedFcn", @(s,e) obj.onArtifactCopies(s,e)), "copies");
     obj.UI.Actions.disposition = icon(uibutton(rb, "Text", "File disposition…", ...
         "ButtonPushedFcn", @(s,e) obj.onFileDisposition(s,e)), "disposition");
-    local_rule(rb);
+    local_rule(rb, look);
     obj.UI.Actions.retract = icon(uibutton(rb, "Text", "Retract…", ...
         "ButtonPushedFcn", @(s,e) obj.onRetract(s,e)), "retract");
     uilabel(rb, "Text", "");   % spacer
@@ -108,7 +109,7 @@ function buildUI(obj)
     icon(uibutton(tb, "Text", "Scan directories…", ...
         "Tooltip", "The NAS directories searched for new files, and how often (Ctrl+Shift+D)", ...
         "ButtonPushedFcn", @(s,e) obj.onScanDirectories(s,e)), "scandirs");
-    local_rule(tb);
+    local_rule(tb, look);
     icon(uibutton(tb, "Text", "Integrity…", ...
         "Tooltip", "Show the database integrity report (Ctrl+I)", ...
         "ButtonPushedFcn", @(s,e) obj.onIntegrity(s,e)), "integrity");
@@ -221,8 +222,8 @@ function buildUI(obj)
     obj.UI.Notice = uilabel(right, "Tag", "colony:notice", "WordWrap", "on", "Visible", "off", ...
         "Text", "Until cut-over, colony records (animals, pairs, litters, protocols, births, " + ...
             "endpoints) are entered in the master log and copied in from it. The approved " + ...
-            "numbers are still set here: Protocol use tab.", ...
-        "FontColor", [0.30 0.22 0], "BackgroundColor", [1 0.96 0.80]);
+            "numbers are still set here: Protocol use or Protocols tab.", ...
+        "FontColor", look.NoticeText, "BackgroundColor", look.NoticeBg);
     tg = uitabgroup(right);
     tg.Layout.Row = 2; tg.Layout.Column = 1;
     tg.SelectionChangedFcn = @(s,e) obj.onTabChanged(s,e);
@@ -290,7 +291,7 @@ function buildUI(obj)
         "WordWrap", "on", ...
         "Tooltip", "A guard against accidental writes, not a security boundary: " + ...
             "what you may read or change is decided by your database login.", ...
-        "FontColor", [0.35 0.35 0.35]);
+        "FontColor", look.Hint);
 
     obj.UI.SqlResults = uitable(sg, "ColumnSortable", true, "RowName", {});
 
@@ -337,9 +338,9 @@ function g = local_actionRow(root, row, widths, tag)
     g.Padding = [0 0 0 0];
 end
 
-function local_rule(g)
+function local_rule(g, look)
     %LOCAL_RULE A vertical rule between two groups of actions.
-    uipanel(g, "BorderType", "none", "BackgroundColor", [0.6 0.6 0.6]);
+    uipanel(g, "BorderType", "none", "BackgroundColor", look.Rule);
 end
 
 function tip = local_tabTip(key)

@@ -271,7 +271,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             obs = tc.withEditor(@() TagGuiTests.key(tc.App.Fig, "t", {'control'}, char(20)), ...
                 @(ed, obs) local_inspect(tc, ed, obs));
 
-            tc.verifySubstring(obs("name"), "artifact " + aid);
+            tc.verifySubstring(obs("name"), "file record " + aid);
             want = CarasLabDB.displayTag(tc.currentTags("artifact", aid));
             tc.verifyEqual(sort(obs("listed")), sort(want), "lists the current tags");
             NS = db.getTagNamespaces(AppliesTo="artifact");
@@ -720,16 +720,16 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.chooseTab("subjects");
             tc.verifyTrue(on("Edit / Supersede") && on("Tags…") && on("Variables…"));
             tc.verifyFalse(on("Retract…"));
-            tc.verifySubstring(string(btn("Retract…").Tooltip), "Only events and artifacts are retracted");
+            tc.verifySubstring(string(btn("Retract…").Tooltip), "Only events and files are retracted");
             for txt = fileActions
                 tc.verifyFalse(on(txt), txt + " on Subjects");
-                tc.verifySubstring(string(btn(txt).Tooltip), "Artifacts tab");
+                tc.verifySubstring(string(btn(txt).Tooltip), "Files tab");
             end
             tc.chooseTab("artifacts");
             tc.verifyFalse(on("Edit / Supersede"), "an artifact is not edited");
             tc.verifyTrue(on("Tags…") && on("Retract…"));
             for txt = fileActions
-                tc.verifyTrue(on(txt), txt + " on Artifacts");
+                tc.verifyTrue(on(txt), txt + " on Files");
             end
             tc.chooseTab("assignments");
             tc.verifyTrue(on("Withdraw…"), "an assignment is withdrawn");
@@ -759,7 +759,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             TagGuiTests.key(m.Fig, "f", {'control', 'shift'}, char(6));
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
-            tc.verifySubstring(a.Message, "Artifacts tab");
+            tc.verifySubstring(a.Message, "Files tab");
             tc.dismissAlertDialog(m.Fig);
         end
 
@@ -783,7 +783,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 @(f, obs) local_steps(f, obs, "deleted", "14:05"));
             tc.verifyEqual(obs("choices"), ["deleted"; "moved"; "replaced"], "a present file");
             tc.verifyTrue(getappdata(groot, "TagGuiTests_saved"), "Save wrote a disposition");
-            tc.verifyEqual(string(m.Status.Text), "Recorded the file of artifact " + aid + ...
+            tc.verifyEqual(string(m.Status.Text), "Recorded the file of file record " + aid + ...
                 " as deleted (its row stays active)");
             L = db.getArtifactDispositions(ArtifactId=aid);
             tc.assertEqual(height(L), 1);
@@ -804,7 +804,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             rmappdata(groot, "TagGuiTests_saved");
             tc.verifyEqual(obs("choices"), "restored", "a file recorded as deleted");
             tc.verifyTrue(saved, "Save wrote a disposition");
-            tc.verifyTrue(shown(), "the Artifacts tab was read again");
+            tc.verifyTrue(shown(), "the Files tab was read again");
             tc.verifyEqual(LabScratchDb.column(db.getArtifactDispositions(ArtifactId=aid), "disposition"), ...
                 ["restored"; "deleted"], "newest first");
 
@@ -867,7 +867,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
                 obs("result") = string(dlgTable.Data.Result(1));
                 tc.tick(findall(f, "Tag", "details"));
                 D = dlgTable.Data;
-                obs("listed") = reshape(string(D.Artifact), [], 1);
+                obs("listed") = reshape(string(D.("File record")), [], 1);
                 obs("meaning") = string(D.("What this means")(1));
                 TagGuiTests.key(f, "escape", {});
             end
@@ -939,7 +939,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.verifySubstring(q(1), "Match: verified");
             tc.verifySubstring(q(1), "The actual experimental file will not be moved, renamed, " + ...
                 "modified, or deleted.");
-            tc.verifySubstring(q(1), "a new artifact row for it there", "the technical details are there too");
+            tc.verifySubstring(q(1), "a new file record for it there", "the technical details are there too");
             tc.verifySubstring(q(2), "is back at its original location");
             s = obs("summaries");
             tc.assertNumElements(s, 2, "each write is summed up");
@@ -1562,7 +1562,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
             tc.verifyEqual(a.Title, "Locate file");
-            tc.verifySubstring(a.Message, "Artifacts tab");
+            tc.verifySubstring(a.Message, "Files tab");
             tc.dismissAlertDialog(m.Fig);
 
             obs = tc.withWindow("File location", @() tc.App.showFileAccessDialog(aid), ...
@@ -1686,7 +1686,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.verifySubstring(obs("summary"), "2 of 2 file(s) copied");
             tc.verifySubstring(obs("summary"), "2 recorded in CarasLabDB.");
             after = obs("after");
-            tc.verifyTrue(all(startsWith(after, "Copied and verified; recorded as artifact ")), ...
+            tc.verifyTrue(all(startsWith(after, "Copied and verified; recorded as file record ")), ...
                 strjoin(after, " | "));
             tc.verifySubstring(after(1), "(2 tag(s) and 1 variable value(s) carried)");
             goesTo = obs("goesTo");
@@ -1838,7 +1838,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         end
 
         function copiesWindowMarksAFileACopyOfAnother(tc)
-            % Copy of… (Ctrl+Shift+C) on the Artifacts tab: the other current
+            % Copy of… (Ctrl+Shift+C) on the Files tab: the other current
             % records of the same bytes at other places are listed (not one
             % of other bytes); marking asks first, writes one copy record
             % (the selected file a copy of the chosen one, with the note),
@@ -1877,7 +1877,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
 
             function local_steps(f, obs)
                 list = findall(f, "Tag", "others");
-                obs("listed") = string(list.Data.Artifact);
+                obs("listed") = string(list.Data.("File record"));
                 about = findall(f, "Tag", "about");
                 obs("before") = string(about.Text);
                 tc.chooseIn(list, [1 1]);
@@ -1926,7 +1926,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             a = TagGuiTests.alerts();
             tc.assertNumElements(a, 1);
             tc.verifyEqual(a.Title, "Retract");
-            tc.verifySubstring(a.Message, "Only events and artifacts can be retracted");
+            tc.verifySubstring(a.Message, "Only events and files can be retracted");
             tc.dismissAlertDialog(m.Fig);
         end
 
@@ -2080,6 +2080,48 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
         end
 
+        function aProtocolGetsItsFirstApprovedNumberFromTheProtocolsTab(tc)
+            % A protocol with no number and no animal has no row on Protocol
+            % use: Add colony record… on its row of the Protocols tab asks
+            % for a new protocol or a number, and the number's form saves the
+            % first one, which Protocol use then lists.
+            w = tc.Fx.makeWorld("gui-first", 0);
+            db = tc.Fx.Db;
+            code = "R-FIRST-" + w.Key;
+            db.addProtocol(Code=code);
+            tc.addTeardown(@() TagGuiTests.closeWindows("Approved numbers"));
+            tc.chooseTab("usage");
+            m = tc.mainParts();
+            tc.press(m.Clear);
+            tc.verifyFalse(ismember(code, TagGuiTests.codes(m.Tables.usage.Data)), ...
+                "not on Protocol use yet");
+
+            tc.selectRow("protocols", code);
+            setappdata(groot, "TagGuiTests_confirmAnswer", "Approved number");
+            obs = tc.withWindow("Approved numbers", ...
+                @() TagGuiTests.key(tc.App.Fig, "b", {'control', 'shift'}, char(2)), ...
+                @(f, obs) local_set(f, obs));
+            tc.verifySubstring(TagGuiTests.lastConfirm(), "protocol " + code);
+            tc.verifyTrue(obs("opened"));
+            tc.verifyEmpty(TagGuiTests.alerts());
+            tc.verifyEqual(string(tc.Fx.scalar("SELECT species_code || '=' || approved_n AS v " + ...
+                "FROM lab.protocol_species_limit WHERE protocol_code = " + LabScratchDb.quote(code))), ...
+                "meriones_unguiculatus=6");
+            tc.chooseTab("usage");
+            tc.verifyTrue(ismember(code, TagGuiTests.codes(m.Tables.usage.Data)), ...
+                "and Protocol use lists it");
+
+            function local_set(f, obs)
+                obs("opened") = true;
+                dd = TagGuiTests.formField(f, "Species");
+                items = string(dd.Items);
+                tc.chooseIn(dd, items(contains(items, "(meriones_unguiculatus)")));
+                tc.typeIn(TagGuiTests.formField(f, "Approved number"), "6");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                setappdata(groot, "TagGuiTests_confirmAnswer", []);
+            end
+        end
+
         function litterFormRegistersPups(tc)
             % The litter form registers pups: with a new litter in one step
             % (refused pups leave no litter, and the form keeps what was
@@ -2221,10 +2263,14 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             for key = ["litters", "pairs", "protocols"]
                 tc.chooseTab(key);
                 for txt = ["Add Subject", "Add colony record…", "Edit / Supersede"]
-                    tc.verifyFalse(on(txt), txt + " on " + key);
+                    % on Protocols the button stays, for approved numbers
+                    stays = key == "protocols" && txt == "Add colony record…";
+                    tc.verifyEqual(on(txt), stays, txt + " on " + key);
                     tc.verifySubstring(string(btn(txt).Tooltip), "master log until cut-over", txt);
                 end
-                tc.verifySubstring(string(btn("Add colony record…").Tooltip), "Protocol use tab");
+                if key ~= "protocols"
+                    tc.verifySubstring(string(btn("Add colony record…").Tooltip), "Protocol use tab");
+                end
             end
             tc.chooseTab("assignments");
             tc.verifyFalse(on("Withdraw…"));
@@ -2477,6 +2523,63 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             tc.dismissAlertDialog(tc.App.Fig);
         end
 
+        function browseTabsShowWordsAndNamesAndKeepTheIds(tc)
+            % Headings are words; a subject's project and species show their
+            % names, the rows the table keeps (and Export gets) the ids and
+            % the database's column names; a column filter takes the name.
+            w = tc.Fx.makeWorld("gui-names", 0);
+            m = tc.mainParts();
+            tc.chooseTab("subjects");
+            tc.press(m.Clear);                  % re-query: the subject was added after the app opened
+            tbl = m.Tables.subjects;
+            T = tbl.Data;
+            vars = string(T.Properties.VariableNames);
+            words = reshape(string(tbl.ColumnName), 1, []);
+            tc.verifyEqual(words(ismember(vars, ["subject_id", "project_id", "species_code", ...
+                "date_of_birth"])), CarasLabDBApp.columnHeading("subjects", ...
+                vars(ismember(vars, ["subject_id", "project_id", "species_code", "date_of_birth"]))));
+            tc.verifyEqual(words(vars == "date_of_birth"), "Born");
+            r = find(string(T.subject_id) == w.SubjectId, 1);
+            tc.assertNotEmpty(r);
+            project = "mt project " + w.Key;
+            tc.verifyEqual(string(T.project_id(r)), project);
+            tc.verifyEqual(string(T.species_code(r)), string(tc.Fx.scalar( ...
+                "SELECT common_name || ' (' || code || ')' AS v FROM lab.species " + ...
+                "WHERE code = 'meriones_unguiculatus'")));
+            tc.verifyEqual(string(tbl.UserData.project_id(r)), w.ProjectId);
+            tc.verifyEqual(string(tbl.UserData.species_code(r)), "meriones_unguiculatus");
+
+            val = findall(m.Fig, "Type", "uieditfield", "Placeholder", "value");
+            val = val(1);
+            dds = findall(val.Parent, "Type", "uidropdown");
+            isMode = arrayfun(@(d) any(strcmp(d.Items, 'Exact')), dds);
+            tc.choose(dds(~isMode), "Project");
+            tc.verifyEqual(string(dds(~isMode).Value), "project_id");
+            for mode = ["Contains", "Exact"]
+                tc.type(val, "");               % so that typing it again is a change
+                tc.choose(dds(isMode), mode);
+                tc.type(val, project);
+                tc.verifyEqual(LabScratchDb.column(tbl.Data, "subject_id"), w.SubjectId, ...
+                    mode + " by the project's name");
+            end
+            tc.type(val, w.ProjectId);
+            tc.verifyEqual(LabScratchDb.column(tbl.Data, "subject_id"), w.SubjectId, "and by its id");
+            tc.verifyEmpty(TagGuiTests.alerts());
+
+            evalin("base", "clear subjects");
+            tc.addTeardown(@() evalin("base", "clear subjects"));
+            tc.addTeardown(@() TagGuiTests.closeWindows("Export to workspace"));
+            tc.withWindow("Export to workspace", @() TagGuiTests.key(m.Fig, "e", {'control'}, char(5)), ...
+                @(f, obs) local_export(f));
+            E = evalin("base", "subjects");
+            tc.verifyEqual(string(E.Properties.VariableNames), vars, "the database's column names");
+            tc.verifyEqual(string(E.project_id), w.ProjectId, "and the ids");
+
+            function local_export(f)
+                tc.pressOn(findall(f, "Type", "uibutton", "Text", "Export"));
+            end
+        end
+
         function subjectsTabShowsProjectBadges(tc)
             % Each project_id cell of the Subjects tab shows its project's
             % badge: an icon file holding exactly the text lab.project_badge
@@ -2532,7 +2635,7 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             dds = findall(val.Parent, "Type", "uidropdown");
             isMode = arrayfun(@(d) any(strcmp(d.Items, 'Exact')), dds);
             tc.assertEqual(nnz(isMode), 1);
-            tc.choose(dds(~isMode), "occurred_at");
+            tc.choose(dds(~isMode), "Occurred");       % the column's heading
             tc.choose(dds(isMode), "Exact");
             tc.type(val, day);
 
@@ -3189,7 +3292,173 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
         end
     end
 
+    % =====================================================================
+    % The daily husbandry grid
+    % =====================================================================
+    methods (Test)
+        function husbandrySheetIsStoredOnceHoweverOftenSaved(tc)
+            % Two weights typed and saved, the answer to the commit lost: the
+            % app says the database holds them, and Save pressed again on the
+            % same grid sends the same ids, so there are still two events.
+            % Then the grid closes and says what was recorded.
+            [w, ids] = tc.husbandryWorld("gui-sheet");
+            conn = tc.openOnLosingConnection();
+            setappdata(groot, "TagGuiTests_confirmAnswer", "Save");
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("title"), "Save reported an error");
+            tc.verifySubstring(obs("message"), "No reading is written twice");
+            tc.verifySubstring(obs("message"), ids(1));
+            tc.verifyEqual(obs("afterFirst"), ids(1) + "|71.9;" + ids(2) + "|68.2", ...
+                "stored, though the answer was lost");
+            tc.verifyTrue(obs("open"), "the grid stays open");
+            tc.verifyEqual(tc.storedWeights(ids), ids(1) + "|71.9;" + ids(2) + "|68.2", ...
+                "pressing Save again writes nothing more");
+            m = tc.mainParts();
+            tc.verifySubstring(string(m.Status.Text), "Recorded 2 husbandry event(s)");
+
+            function local_steps(f, obs)
+                tc.typeWeight(f, ids(1), "71.9");
+                tc.typeWeight(f, ids(2), "68.2");
+                conn.LoseNext = true;
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                a = TagGuiTests.alerts();
+                tc.assertNumElements(a, 1);
+                obs("title") = a.Title;
+                obs("message") = a.Message;
+                obs("afterFirst") = tc.storedWeights(ids);
+                obs("open") = ~TagGuiTests.resumed(f);
+                tc.dismissAlert(f);
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+            end
+        end
+
+        function husbandrySheetThatDiffersIsShownAndNothingOverwritten(tc)
+            % The sheet is stored (its answer lost), then a number is changed
+            % on the screen and Save pressed: the stored reading is shown
+            % against the screen's, and nothing is written.
+            [~, ids] = tc.husbandryWorld("gui-differs");
+            conn = tc.openOnLosingConnection();
+            setappdata(groot, "TagGuiTests_confirmHook", @() TagGuiTests.answerHusbandry());
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("title"), "Already recorded");
+            tc.verifySubstring(obs("message"), ids(1) + ":  stored 71.9 g");
+            tc.verifySubstring(obs("message"), "on the screen 81.9 g");
+            tc.verifySubstring(obs("message"), "Nothing was written now");
+            tc.verifyTrue(obs("open"), "Keep editing leaves the grid open");
+            tc.verifyEqual(tc.storedWeights(ids), ids(1) + "|71.9", "the stored reading stands");
+            tc.verifyEqual(double(tc.Fx.scalar("SELECT count(*) AS v FROM lab.event WHERE " + ...
+                "event_type = 'husbandry' AND subject_id = " + LabScratchDb.quote(ids(1)))), 1);
+
+            function local_steps(f, obs)
+                tc.typeWeight(f, ids(1), "71.9");
+                conn.LoseNext = true;
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                tc.dismissAlert(f);
+                tc.typeWeight(f, ids(1), "81.9");
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                log = getappdata(groot, "TagGuiTests_confirms");
+                obs("title") = log(end).Title;
+                obs("message") = log(end).Message;
+                obs("open") = ~TagGuiTests.resumed(f);
+            end
+        end
+
+        function husbandryWeightsAreColouredAtTheBandsBoundaries(tc)
+            % Against a baseline of 100, as text typed: orange below 85%,
+            % red at 80% or lower, exactly, by the cell's style.
+            [~, ids] = tc.husbandryWorld("gui-bands");
+            tc.Fx.Db.setVariable("subject", ids(1), "baseline weight", 100, Units="g");
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("bands"), ["critical"; "critical"; "low"; "low"; "none"], ...
+                "79.9, 80, 80.1, 84.9 and 85 of 100");
+            tc.verifyEmpty(tc.storedWeights(ids(1)), "nothing is written by typing");
+
+            function local_steps(f, obs)
+                look = CarasLabDBApp.themeColors(f);
+                texts = ["79.9", "80", "80.1", "84.9", "85"];
+                bands = strings(numel(texts), 1);
+                for i = 1:numel(texts)
+                    r = tc.typeWeight(f, ids(1), texts(i));
+                    bands(i) = TagGuiTests.bandOf(findall(f, "Type", "uitable"), r, look);
+                end
+                obs("bands") = bands;
+            end
+        end
+
+        function husbandryDateNotSetIsRefused(tc)
+            % No date: the save is refused before anything is sent, and
+            % nothing is asked.
+            [~, ids] = tc.husbandryWorld("gui-nodate");
+            obs = tc.withWindow("Daily husbandry", @() tc.App.showHusbandryEntry(), ...
+                @(f, obs) local_steps(f, obs));
+            tc.verifyEqual(obs("message"), "Choose the date.");
+            tc.verifyTrue(obs("open"));
+            tc.verifyEmpty(getappdata(groot, "TagGuiTests_confirms"), "nothing was asked");
+            tc.verifyEmpty(tc.storedWeights(ids(1)), "nothing was written");
+
+            function local_steps(f, obs)
+                tc.typeWeight(f, ids(1), "71.9");
+                picker = findall(f, "Type", "uidatepicker");
+                picker.Value = NaT;
+                TagGuiTests.key(f, "s", {'control'}, char(19));
+                a = TagGuiTests.alerts();
+                tc.assertNumElements(a, 1);
+                obs("message") = a.Message;
+                obs("open") = ~TagGuiTests.resumed(f);
+                tc.dismissAlert(f);
+            end
+        end
+    end
+
     methods (Access = private)
+        function [w, ids] = husbandryWorld(tc, prefix)
+            %HUSBANDRYWORLD Two animals of a test's own, without husbandry events.
+            w = tc.Fx.makeWorld(prefix, 0);
+            second = w.SubjectId + "-B";
+            tc.Fx.Db.addSubject(SubjectId=second, ProjectId=w.ProjectId, ...
+                SpeciesCode="meriones_unguiculatus");
+            ids = [w.SubjectId, second];
+        end
+
+        function conn = openOnLosingConnection(tc)
+            %OPENONLOSINGCONNECTION Open the app again on a connection that can lose a commit's answer.
+            delete(tc.App);
+            conn = TagGuiTestsLostAnswer(tc.Fx.Db.Connection);
+            db = CarasLabDB(Connection=conn, PersonId=tc.Fx.Db.CurrentPersonId);
+            tc.addTeardown(@() delete(db));
+            tc.App = CarasLabDBApp(db);
+        end
+
+        function r = typeWeight(tc, f, subject, text)
+            %TYPEWEIGHT Put TEXT in SUBJECT's Weight (g) cell of the husbandry grid; R is the row.
+            %   The data is set and the grid's CellEditCallback called, as an
+            %   edit does: matlab.uitest has no gesture for typing in a cell
+            %   that the other tests use.
+            list = findall(f, "Type", "uitable");
+            r = find(string(list.Data(:, 1)) == subject, 1);
+            tc.assertNotEmpty(r, "the grid lists " + subject);
+            list.Data{r, 5} = char(text);
+            feval(list.CellEditCallback, list, []);
+        end
+
+        function s = storedWeights(tc, ids)
+            %STOREDWEIGHTS "subject|weight" of the husbandry events of IDS, as stored ("" for none).
+            lits = strings(1, numel(ids));
+            for i = 1:numel(ids)
+                lits(i) = LabScratchDb.quote(ids(i));
+            end
+            s = string(tc.Fx.scalar("SELECT coalesce(string_agg(e.subject_id || '|' || h.weight_g::text, " + ...
+                "';' ORDER BY e.subject_id COLLATE ""C"", h.weight_g), '') AS v FROM lab.event e " + ...
+                "JOIN lab.husbandry_event h USING (event_id) WHERE e.subject_id IN (" + ...
+                strjoin(lits, ", ") + ")"));
+            if s == ""
+                s = strings(0, 1);
+            end
+        end
+
         function w = guiWorld(tc)
             %GUIWORLD Tagged rows for the filter tests.
             db = tc.Fx.Db;
@@ -3984,6 +4253,40 @@ classdef (SharedTestFixtures = {LabScratchDb}) TagGuiTests < matlab.uitest.TestC
             end
             evt = struct("Key", char(k), "Modifier", {mods}, "Character", ch);
             feval(fig.KeyPressFcn, fig, evt);
+        end
+
+        function answerHusbandry()
+            %ANSWERHUSBANDRY Confirmation hook: Save the sheet, keep editing when it is stored already.
+            log = getappdata(groot, "TagGuiTests_confirms");
+            answer = "Save";
+            if log(end).Title == "Already recorded"
+                answer = "Keep editing";
+            end
+            setappdata(groot, "TagGuiTests_confirmAnswer", answer);
+        end
+
+        function band = bandOf(list, r, look)
+            %BANDOF "low", "critical" or "none": how the weight cell of row R is coloured.
+            band = "none";
+            styles = list.StyleConfigurations;
+            for i = 1:height(styles)
+                if string(styles.Target(i)) ~= "cell" || ~ismember([r 5], styles.TargetIndex{i}, "rows")
+                    continue
+                end
+                if isequal(styles.Style(i).BackgroundColor, look.LowBg)
+                    band = "low";
+                elseif isequal(styles.Style(i).BackgroundColor, look.CriticalBg)
+                    band = "critical";
+                end
+            end
+        end
+
+        function c = codes(T)
+            %CODES The protocol codes a Protocol use table lists (none for an empty one).
+            c = strings(0, 1);
+            if height(T) > 0
+                c = reshape(string(T.protocol_code), [], 1);
+            end
         end
 
         function a = alerts()

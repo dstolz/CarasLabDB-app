@@ -1,8 +1,8 @@
 function s = describeRow(db, kind, entityId)
 %DESCRIBEROW One line naming a row in a way a person can check.
 %
-%   s = CarasLabDBApp.describeRow(db, kind, entityId) returns "kind id"
-%   followed by what identifies the row to a person:
+%   s = CarasLabDBApp.describeRow(db, kind, entityId) returns "kind id" (for
+%   an artifact "file record id") followed by what identifies the row to a person:
 %
 %       event     type, subject, occurred_at
 %       artifact  relative path
@@ -25,7 +25,7 @@ function s = describeRow(db, kind, entityId)
         entityId (1,1) string
     end
 
-    s = kind + " " + entityId;
+    s = CarasLabDBApp.kindWord(kind, true) + " " + entityId;
     extra = strings(0, 1);
     try
         switch kind
@@ -57,7 +57,7 @@ function s = describeRow(db, kind, entityId)
             s = s + "  ·  " + strjoin(reshape(extra, 1, []), "  ·  ");
         end
     catch
-        s = kind + " " + entityId;
+        s = CarasLabDBApp.kindWord(kind, true) + " " + entityId;
     end
 end
 

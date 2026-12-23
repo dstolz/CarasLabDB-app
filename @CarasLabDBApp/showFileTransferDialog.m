@@ -111,12 +111,13 @@ function nDone = showFileTransferDialog(obj)
     if ~ismember(P.Mode, ["copy", "move"])
         P.Mode = "copy";
     end
-    GREY = [0.35 0.35 0.35];
 
     % ---- window -------------------------------------------------------------
     f = uifigure("Name", "Copy or move files", ...
         "Position", local_geometry(P.Geometry, 1220, 840), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e), "CloseRequestFcn", @(~,~) onClose());
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    GREY = look.Hint;
     g = uigridlayout(f, [7 1]);
     g.RowHeight = {20, 160, 34, '1x', 160, 96, 30};
     g.ColumnWidth = {'1x'};
@@ -245,12 +246,12 @@ function nDone = showFileTransferDialog(obj)
     pg.Padding = [8 6 8 6];
     pg.RowSpacing = 4;
     progBar = uigridlayout(pg, [1 2], "Padding", [0 0 0 0], "ColumnSpacing", 0, ...
-        "BackgroundColor", [0.88 0.88 0.88]);
+        "BackgroundColor", look.Track);
     progBar.ColumnWidth = {'1x', '1000x'};
     local_at(progBar, 1, 1);
-    barFill = uipanel(progBar, "BackgroundColor", [0.30 0.62 0.36], "BorderType", "none");
+    barFill = uipanel(progBar, "BackgroundColor", look.Fill, "BorderType", "none");
     local_at(barFill, 1, 1);
-    barRest = uipanel(progBar, "BackgroundColor", [0.88 0.88 0.88], "BorderType", "none");
+    barRest = uipanel(progBar, "BackgroundColor", look.Track, "BorderType", "none");
     local_at(barRest, 1, 2);
     stopBtn = CarasLabDBApp.withIcon(uibutton(pg, "Text", "Stop", "Tag", "stop", "Enable", "off", ...
         "Tooltip", "Stop after undoing the file being worked on (Esc)", ...
@@ -470,14 +471,14 @@ function nDone = showFileTransferDialog(obj)
             grey = find([files.Done] | ~arrayfun(@(x) local_takeable(x, unregCb.Value), files));
             warn = find([files.Problem] ~= "" & ~[files.Done]);
             if ~isempty(grey)
-                addStyle(tbl, uistyle("FontColor", [0.45 0.45 0.45]), "row", grey);
+                addStyle(tbl, uistyle("FontColor", look.DoneRow), "row", grey);
             end
             if ~isempty(warn)
-                addStyle(tbl, uistyle("BackgroundColor", [1.00 0.95 0.75]), "row", warn);
+                addStyle(tbl, uistyle("BackgroundColor", look.WarnRow), "row", warn);
             end
             ok = find([files.Done] & startsWith([files.Status], ["Copied", "Moved"]));
             if ~isempty(ok)
-                addStyle(tbl, uistyle("BackgroundColor", [0.85 0.95 0.85]), "row", ok);
+                addStyle(tbl, uistyle("BackgroundColor", look.OkRow), "row", ok);
             end
         catch
             % Colouring is a convenience; the Status column says the same.
@@ -1097,7 +1098,7 @@ function r = local_file(path, rel, folder, bytes, A, hits)
         % no size on disk: said above
     elseif numel(hits) > 1
         r.Problem = "several CarasLabDB records (" + strjoin(ids, ", ") + ") describe this " + ...
-            "file; settle them first (Locate file… / File disposition… on the Artifacts tab)";
+            "file; settle them first (Locate file… / File disposition… on the Files tab)";
     elseif ~ismember(r.Algo, ["sha256", "md5"])
         r.Problem = "its recorded checksum (" + r.Algo + ") cannot be computed here, so a copy " + ...
             "could not be verified";
@@ -1167,7 +1168,7 @@ function why = local_destinationProblem(db, r, dst, rel, destRid, srcRid, takenK
         if height(present) > 0
             state = "recorded as being there, although nothing is on disk";
         end
-        why = "CarasLabDB has a record of a file at the destination (artifact " + ...
+        why = "CarasLabDB has a record of a file at the destination (file record " + ...
             local_text(T.artifact_id(1)) + ", " + state + "); settle that record first, " + ...
             "or choose another destination";
     end
@@ -1223,7 +1224,7 @@ function res = local_notRecordedAfterAll(db, r, srcRid, info)
         PresentOnly=true);
     if height(T) > 0
         error("CarasLabDBApp:recordedAfterAll", ...
-            "CarasLabDB records a file at %s (artifact %s); Find again and move it " + ...
+            "CarasLabDB records a file at %s (file record %s); Find again and move it " + ...
             "as a recorded file.", r.Rel, local_text(T.artifact_id(1)));
     end
     T = db.getArtifacts(StorageRootId=srcRid, Checksum=info.Hash, ActiveOnly=true, ...
@@ -1233,7 +1234,7 @@ function res = local_notRecordedAfterAll(db, r, srcRid, info)
         hit = find(strcmpi(rels, r.Rel), 1);
         if ~isempty(hit)
             error("CarasLabDBApp:recordedAfterAll", ...
-                "CarasLabDB records this file at %s (artifact %s); Find again and move it " + ...
+                "CarasLabDB records this file at %s (file record %s); Find again and move it " + ...
                 "as a recorded file.", rels(hit), local_text(T.artifact_id(hit)));
         end
     end
@@ -1309,11 +1310,11 @@ function s = local_doneText(r, mode, out)
     end
     if r.Registered && mode == "copy"
         rec = out.Recorded;
-        s = s + "; recorded as artifact " + rec.Id + ", a copy of " + r.Ids(1) + ...
+        s = s + "; recorded as file record " + rec.Id + ", a copy of " + r.Ids(1) + ...
             " (" + rec.Carried + ")";
     elseif r.Registered
         rec = out.Recorded;
-        s = s + "; recorded as artifact " + rec.Id + " (" + rec.Carried + ")";
+        s = s + "; recorded as file record " + rec.Id + " (" + rec.Carried + ")";
     else
         s = s + "; not in CarasLabDB, so nothing recorded";
     end

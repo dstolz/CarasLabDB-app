@@ -39,12 +39,25 @@ Four rows, each with a column, a way to compare and a value.
 | **Regex** | a regular expression, upper or lower case |
 | **Range** | from the first value to the second |
 
+The columns are chosen by their headings. Where the table shows a name, such as a
+project, a person or a storage root, **Exact**, **Contains** and **Regex** find
+the name, or the id behind it. **Range** compares the stored value.
+
 A date is written `2026-12-01` and means that whole day, also as the end of a
 range. Times are those of your computer's time zone.
 
+## Headings and names
+
+The tables head their columns in words, and a column that points at another record
+shows its name: a project, a species, a storage root, a person, a session. A name
+the database no longer gives is shown as the id.
+
+Only what you see changes. **Export → WS** gives the columns under the database's
+own names (`project_id`, `date_of_birth`, …) with the ids in them.
+
 ## Active only
 
-With **Active only** ticked, the Events, Artifacts and Assignments tabs show
+With **Active only** ticked, the Events, Files and Assignments tabs show
 what counts now. Without it they show everything that was ever recorded: earlier
 versions, retracted rows and withdrawn assignments are there too, in grey.
 

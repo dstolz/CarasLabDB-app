@@ -1,4 +1,4 @@
-function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
+function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText, refs)
 %BUILDWHERE Assemble a safe SQL WHERE clause from the filter widgets.
 %
 %   w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText) returns a string
@@ -22,6 +22,10 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
 %   the upper end of a Range becomes col < <hi>::date + 1, so "to 2026-07-02"
 %   includes everything that happened on 2 July. A value with a time of day
 %   is compared as written.
+%
+%   Names. A column that refers to another record (CarasLabDBApp.referenceColumn)
+%   and that REFS has names for matches, in Exact, Contains and Regex, the
+%   stored id or the record's name: the names travel as values of the query.
 %
 %   Tag filter (TAGTEXT), the same grammar as the web dashboard's: tokens
 %   separated by spaces must all hold; "-tok" must not; "ns:*" is any current
@@ -48,6 +52,7 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
         quickText (1,1) string
         quickRegex (1,1) logical
         tagText (1,1) string = ""
+        refs (1,1) struct = struct()
     end
 
     clauses = strings(1, 0);
@@ -73,6 +78,15 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
         val2 = strtrim(rows(i).Val2);
         % A bare date on a date / timestamp column means that whole day.
         isDateCol = ismember(col, reshape(string(tabDef.DateCols), 1, []));
+
+        % A column that refers to another record: what is typed may be that
+        % record's name, which is what the table shows, or its id.
+        kind = CarasLabDBApp.referenceColumn(tabDef.Key, col);
+        if strlength(kind) > 0 && isfield(refs, char(kind)) && strlength(val) > 0 ...
+                && ismember(mode, ["Exact", "Contains", "Regex"])
+            clauses(end+1) = local_nameClause(col, mode, val, refs.(char(kind))); %#ok<AGROW>
+            continue
+        end
 
         switch mode
             case "Exact"
@@ -128,6 +142,30 @@ function w = buildWhere(obj, tabDef, rows, quickText, quickRegex, tagText)
 end
 
 % =============================================================================
+function c = local_nameClause(col, mode, val, ref)
+    %LOCAL_NAMECLAUSE Exact / Contains / Regex on COL by the stored id or by REF's names.
+    %   COL is internal; VAL, the ids and the names are escaped as values.
+    switch mode
+        case "Exact"
+            test = " = " + CarasLabDB.sqlLiteral(val);
+        case "Contains"
+            test = " ILIKE " + CarasLabDB.sqlLiteral(local_likePattern(val));
+        otherwise
+            test = " ~* " + CarasLabDB.sqlLiteral(val);
+    end
+    c = "CAST(" + col + " AS text)" + test;
+    if isempty(ref.Id)
+        return
+    end
+    pairs = strings(1, numel(ref.Id));
+    for i = 1:numel(ref.Id)
+        pairs(i) = "(" + CarasLabDB.sqlLiteral(ref.Id(i)) + ", " + ...
+            CarasLabDB.sqlLiteral(ref.Name(i)) + ")";
+    end
+    c = "(" + c + " OR CAST(" + col + " AS text) IN (SELECT r.id FROM (VALUES " + ...
+        strjoin(pairs, ", ") + ") AS r(id, name) WHERE r.name" + test + "))";
+end
+
 function p = local_likePattern(val)
     %LOCAL_LIKEPATTERN "%val%" with the LIKE wildcards in VAL made literal.
     %   Without this "G_04" also matches "GX04" and "%" matches every row.

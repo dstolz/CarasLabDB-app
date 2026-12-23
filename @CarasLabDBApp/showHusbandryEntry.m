@@ -86,13 +86,6 @@ function showHusbandryEntry(obj)
     cells(:, 4) = cellstr(baseTxt);
     cells(:, 5:8) = {''};
 
-    % The colours of the forms page's subject card (forms.css: the orange
-    % chip and --negative, light theme), with the text colour it uses on them.
-    LOW_STYLE = uistyle("BackgroundColor", [0.918 0.416 0.047], ...       % #ea6a0c
-        "FontColor", [0.114 0.141 0.200], "FontWeight", "bold");          % #1d2433
-    CRITICAL_STYLE = uistyle("BackgroundColor", [0.753 0.224 0.169], ...  % #c0392b
-        "FontColor", [1 1 1], "FontWeight", "bold");
-
     % State shared with the nested callbacks.
     busy = false;
     savedCount = 0;
@@ -109,6 +102,13 @@ function showHusbandryEntry(obj)
         "Position", local_center(1000, 620), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e), ...
         "CloseRequestFcn", @(~,~) onCancel());
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    % The two weight bands are the colours of the forms page's subject card
+    % (forms.css: the orange chip and --negative), with the text on them.
+    LOW_STYLE = uistyle("BackgroundColor", look.LowBg, "FontColor", look.LowText, ...
+        "FontWeight", "bold");
+    CRITICAL_STYLE = uistyle("BackgroundColor", look.CriticalBg, ...
+        "FontColor", look.CriticalText, "FontWeight", "bold");
     g = uigridlayout(f, [4 1]);
     g.RowHeight = {30, '1x', 22, 30};
     g.ColumnWidth = {'1x'};
@@ -154,7 +154,7 @@ function showHusbandryEntry(obj)
 
     uilabel(g, "Text", "Type in the four right-hand columns; a row left blank is not " + ...
         "written. Numbers use a period (71.9). Nothing is saved until you press Save.", ...
-        "FontColor", [0.35 0.35 0.35]);
+        "FontColor", look.Hint);
 
     foot = uigridlayout(g, [1 5]);
     foot.ColumnWidth = {'1x', 98, 74, 90, 90};
@@ -176,8 +176,8 @@ function showHusbandryEntry(obj)
     uiwait(f);
     if isvalid(f), delete(f); end
     if savedCount > 0
+        obj.refreshActiveTab();         % first: it writes the status line itself
         obj.pStatus(savedText);
-        obj.refreshActiveTab();
     end
     return
 
@@ -211,7 +211,7 @@ function showHusbandryEntry(obj)
         try
             removeStyle(tbl);
             if ~isempty(badCells)
-                addStyle(tbl, uistyle("BackgroundColor", [1.00 0.80 0.80]), "cell", badCells);
+                addStyle(tbl, uistyle("BackgroundColor", look.BadCell), "cell", badCells);
             end
             if ~isempty(low)
                 addStyle(tbl, LOW_STYLE, "cell", [low(:), repmat(COL_WEIGHT, numel(low), 1)]);

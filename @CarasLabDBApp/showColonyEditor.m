@@ -29,7 +29,8 @@ function showColonyEditor(obj, kind, mode, key)
 %   is not changed. Like any other record added, pups are not asked about
 %   again: the form's table lists each one.
 %
-%   "limit" sets how many animals of a species a protocol is approved for
+%   "limit" (from the Protocol use tab, and from Add colony record… on a
+%   selected protocol, also one with no number yet) sets how many animals of a species a protocol is approved for
 %   (setProtocolSpeciesLimit): the number is never removed (a species no
 %   longer allowed is set to 0), and a change of an existing number is
 %   confirmed with its old and new value.
@@ -388,9 +389,8 @@ function local_limit(obj, code)
         if strlength(note) > 0 && values.RemoveNote
             uialert(formFig, "Give a note or remove it, not both.", "Approved numbers"); return
         end
-        old = NaN;
-        idx = find(string(U.species_code) == sp, 1);
-        if ~isempty(idx), old = double(local_scalar(U.approved_n(idx))); end
+        was = local_limitRow(U, sp);
+        old = was.approved_n;
         if ~isnan(old)
             ch = struct("Label", "Approved number of " + sp, "Old", string(old), "New", string(n));
             if ~CarasLabDBApp.confirmChanges(formFig, "Protocol " + code + ".", ch, ...
@@ -431,7 +431,10 @@ function row = local_limitRow(U, sp)
     %   someone else records meanwhile is seen.
     n = NaN;
     note = string(missing);
-    idx = find(string(U.species_code) == sp, 1);
+    idx = [];
+    if height(U) > 0        % a protocol with no number and no animal has no row
+        idx = find(string(U.species_code) == sp, 1);
+    end
     if ~isempty(idx)
         n = double(local_scalar(U.approved_n(idx)));
         t = string(local_scalar(U.limit_note(idx)));

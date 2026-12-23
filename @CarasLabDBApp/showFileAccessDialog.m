@@ -42,7 +42,6 @@ function nRecorded = showFileAccessDialog(obj, artifactId)
 
     db = obj.Db;
     nRecorded = 0;
-    GREY = [0.35 0.35 0.35];
     info = struct();                    % what the database says (local_resolve)
     acc = struct("State", "", "CanSearch", false, "Folder", "", "LocalPath", "");
     roots = db.getStorageRoots();
@@ -52,6 +51,8 @@ function nRecorded = showFileAccessDialog(obj, artifactId)
 
     f = uifigure("Name", "File location", "Position", local_center(910, 520), ...
         "WindowStyle", "modal", "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
+    GREY = look.Hint;
     g = uigridlayout(f, [6 1]);
     g.RowHeight = {28, 54, 150, 28, '1x', 30};
     g.ColumnWidth = {'1x'};
@@ -165,7 +166,7 @@ function nRecorded = showFileAccessDialog(obj, artifactId)
         %RECHECK Look for the file at its recorded location (Ctrl+R).
         if strlength(info.Blocked) > 0
             acc = struct("State", "recorded", "CanSearch", false, "Folder", "", "LocalPath", "");
-            show(info.BlockedTitle, info.Blocked, [0.55 0.30 0.00]);
+            show(info.BlockedTitle, info.Blocked, look.Caution);
             return
         end
         titleLbl.Text = "Checking the file…";
@@ -174,11 +175,11 @@ function nRecorded = showFileAccessDialog(obj, artifactId)
             ExpectedBytes=info.Size, RootName=info.RootName);
         switch acc.State
             case "present"
-                colour = [0.10 0.45 0.10];
+                colour = look.Good;
             case {"missing", "changed", "not_a_file"}
-                colour = [0.70 0.10 0.10];
+                colour = look.Error;
             otherwise
-                colour = [0.55 0.30 0.00];
+                colour = look.Caution;
         end
         message = acc.Message;
         if strlength(info.MovedNote) > 0
@@ -245,7 +246,7 @@ function info = local_resolve(db, id, rootIds, rootNames)
         "LastCheck", "");
     A = db.getArtifacts(ArtifactId=id, ActiveOnly=false);
     if height(A) == 0
-        error("CarasLabDBApp:notFound", "No artifact %s.", id);
+        error("CarasLabDBApp:notFound", "No file record %s.", id);
     end
     info = local_fill(info, A, db, rootIds, rootNames);
     info.OriginalPlace = local_place(info.RootId, info.Rel, rootIds, rootNames);
@@ -378,8 +379,8 @@ end
 function lines = local_details(info, acc, mount)
     %LOCAL_DETAILS The technical details, one fact per line.
     lines = [ ...
-        "Artifact (selected): " + info.Id
-        "Artifact (current location): " + info.CurrentId
+        "File record (selected): " + info.Id
+        "File record (current location): " + info.CurrentId
         "Storage root: " + info.RootName + " (" + string(info.RootId) + ")"
         "Relative path: " + info.Rel
         "Checksum: " + info.Algo + " " + info.Checksum

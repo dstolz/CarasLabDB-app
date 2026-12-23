@@ -111,6 +111,7 @@ function showScanDirectoriesDialog(obj)
     pos = local_geometry(obj.Prefs.ScanDialogGeometry, 1180, 780);
     f = uifigure("Name", "Scan directories", "Position", pos, "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e), "CloseRequestFcn", @(~,~) onClose());
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
     g = uigridlayout(f, [5 1]);
     g.RowHeight = {22, '1x', 206, '0.8x', 30};
     g.ColumnWidth = {'1x'};
@@ -263,7 +264,7 @@ function showScanDirectoriesDialog(obj)
     foot = uigridlayout(g, [1 5]);
     foot.ColumnWidth = {'1x', 92, 98, 74, 90};
     foot.Padding = [0 0 0 0];
-    statusLbl = uilabel(foot, "Text", "", "Tag", "scan:status", "FontColor", [0.35 0.35 0.35]);
+    statusLbl = uilabel(foot, "Text", "", "Tag", "scan:status", "FontColor", look.Hint);
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Refresh", "Tooltip", "Reload the list, its runs and held files (Ctrl+R)", ...
         "ButtonPushedFcn", @(~,~) onRefresh()), "refresh");
     CarasLabDBApp.withIcon(uibutton(foot, "Text", "Shortcuts", "Tooltip", "Keyboard shortcuts (Ctrl+?)", ...
@@ -349,19 +350,19 @@ function showScanDirectoriesDialog(obj)
             noticeLbl.Text = "The list is read-only for this login (" + who + "): only the " + ...
                 "schema owner, or a login the owner grants INSERT and UPDATE on " + ...
                 "lab.scan_directory to, can change it.";
-            noticeLbl.FontColor = [0.60 0.10 0.10];
+            noticeLbl.FontColor = look.Error;
         elseif canInsert && ~canUpdate
             noticeLbl.Text = "This login (" + who + ") can add directories but not change " + ...
                 "them: UPDATE on lab.scan_directory is not granted to it.";
-            noticeLbl.FontColor = [0.60 0.10 0.10];
+            noticeLbl.FontColor = look.Error;
         elseif ~canInsert && canUpdate
             noticeLbl.Text = "This login (" + who + ") can change directories but not add " + ...
                 "them: INSERT on lab.scan_directory is not granted to it.";
-            noticeLbl.FontColor = [0.60 0.10 0.10];
+            noticeLbl.FontColor = look.Error;
         else
             noticeLbl.Text = "Select a directory to edit it, or New (Ctrl+N) to add one. " + ...
                 "Nothing is written until Save (Ctrl+S).";
-            noticeLbl.FontColor = [0 0 0];
+            noticeLbl.FontColor = look.Text;
         end
         noticeLbl.Tooltip = noticeLbl.Text;
     end
@@ -381,11 +382,11 @@ function showScanDirectoriesDialog(obj)
             late = find(dirs.Overdue & dirs.Mode ~= "off");
             off = find(dirs.Mode == "off");
             if ~isempty(late)
-                addStyle(dirTbl, uistyle("BackgroundColor", [1.00 0.85 0.85], ...
+                addStyle(dirTbl, uistyle("BackgroundColor", look.ErrorRow, ...
                     "FontWeight", "bold"), "row", late);
             end
             if ~isempty(off)
-                addStyle(dirTbl, uistyle("FontColor", [0.50 0.50 0.50]), "row", off);
+                addStyle(dirTbl, uistyle("FontColor", look.OffRow), "row", off);
             end
         catch
             % Shading is a convenience; the State column says the same.
@@ -598,9 +599,9 @@ function showScanDirectoriesDialog(obj)
         msgLbl.Text = char(text);
         msgLbl.Tooltip = char(text);
         if isProblem
-            msgLbl.FontColor = [0.75 0.00 0.00];
+            msgLbl.FontColor = look.Error;
         else
-            msgLbl.FontColor = [0.20 0.20 0.20];
+            msgLbl.FontColor = look.Note;
         end
     end
 

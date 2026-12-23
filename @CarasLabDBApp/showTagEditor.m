@@ -47,7 +47,7 @@ function showTagEditor(obj, kind, entityId)
         return
     end
     if height(NS) == 0
-        uialert(obj.Fig, "No tag namespace applies to " + kind + " rows.", "Tags");
+        uialert(obj.Fig, "No tag namespace applies to " + CarasLabDBApp.kindWord(kind) + " rows.", "Tags");
         return
     end
 
@@ -69,9 +69,10 @@ function showTagEditor(obj, kind, entityId)
     changed     = false;
 
     % ---- window ---------------------------------------------------------
-    f = uifigure("Name", "Tags · " + kind + " " + entityId, ...
+    f = uifigure("Name", "Tags · " + CarasLabDBApp.kindWord(kind, true) + " " + entityId, ...
         "Position", local_center(780, 440), "WindowStyle", "modal", ...
         "KeyPressFcn", @(~,e) onKey(e));
+    look = CarasLabDBApp.themeColors(f);        % the window's theme: light or dark
     g = uigridlayout(f, [5 1]);
     g.RowHeight = {22, '1x', 30, 22, 30};
     g.ColumnWidth = {'1x'};
@@ -100,7 +101,7 @@ function showTagEditor(obj, kind, entityId)
     ed.ColumnSpacing = 4;
     nsDd = uidropdown(ed, "Items", cellstr(nsLabels), "ItemsData", cellstr(nsNames), ...
         "Value", char(nsNames(1)), ...
-        "Tooltip", "Namespace (only those that apply to " + kind + " rows)", ...
+        "Tooltip", "Namespace (only those that apply to " + CarasLabDBApp.kindWord(kind) + " rows)", ...
         "ValueChangedFcn", @(~,~) onNamespace());
     valDd = uidropdown(ed, "Editable", "on", "Items", {}, "Value", '', ...
         "Tooltip", "Pick a value, or type one (or a whole tag such as qc:fail); Enter moves to Add / Set", ...
@@ -114,7 +115,7 @@ function showTagEditor(obj, kind, entityId)
         "Tooltip", "Remove the tag selected in the list (Delete)", ...
         "ButtonPushedFcn", @(~,~) onRemove()), "remove");
 
-    hint = uilabel(g, "Text", "", "FontColor", [0.35 0.35 0.35]);
+    hint = uilabel(g, "Text", "", "FontColor", look.Hint);
 
     foot = uigridlayout(g, [1 5]);
     foot.ColumnWidth = {'1x', 92, 98, 74, 90};
